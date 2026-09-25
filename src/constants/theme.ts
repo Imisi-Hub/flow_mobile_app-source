@@ -10,6 +10,8 @@ export const Colors = {
   primaryLight: "#D4855E",
   primaryDark: "#9A4A2C",
   primaryMuted: "#F0D9CE", // very light terracotta tint for backgrounds
+  primaryText: "#9A4A2C",  // terracotta for text -- AA on white, cream and primaryMuted
+  primarySurface: "#AE5634", // hero cards carrying cream text (4.6:1, primary is 3.9:1)
 
   // Background -- warm cream / off-white linen
   background: "#FAF6F0",
@@ -25,9 +27,11 @@ export const Colors = {
   sageMuted: "#DCE9DD",
 
   // Secondary -- muted warm browns
+  // Contrast on background/surface: primary ~15:1, secondary ~7.5:1, tertiary ~5:1.
   textPrimary: "#2C1E14",      // deep warm brown for headings
-  textSecondary: "#7A5C45",    // medium muted brown for body
-  textTertiary: "#B09070",     // light warm tan for captions/placeholders
+  textSecondary: "#664A36",    // medium muted brown for body
+  textTertiary: "#806246",     // warm tan for captions -- still AA for meaningful text
+  textDisabled: "#B09070",     // decorative only: placeholders, disabled, future days (fails AA)
   textOnDark: "#FAF6F0",       // cream text on dark backgrounds
   textOnPrimary: "#FAF6F0",    // alias for clarity
 
