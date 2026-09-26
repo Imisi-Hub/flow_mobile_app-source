@@ -35,10 +35,11 @@ export const Colors = {
   textOnDark: "#FAF6F0",       // cream text on dark backgrounds
   textOnPrimary: "#FAF6F0",    // alias for clarity
 
-  // Domain colors
-  domainWork: "#C0603C",       // terracotta (same as primary)
-  domainPersonal: "#7A9E7E",   // sage green
-  domainFamily: "#C49A6C",     // warm amber / caramel
+  // Domain colors -- dots, checkboxes, progress bars (>= 3:1 on white)
+  // Work is slate so terracotta stays reserved for brand + primary action.
+  domainWork: "#4F6878",       // slate
+  domainPersonal: "#5A7D5D",   // deep sage
+  domainFamily: "#A87B48",     // caramel
 
   // Status
   success: "#5A8A5A",
@@ -46,14 +47,19 @@ export const Colors = {
   error: "#B84848",
   info: "#4A7A9E",
 
-  // Quadrant colors (Priority Matrix)
-  quadrantQ1: "#C0603C",   // Urgent + Important -- terracotta (Do Now)
-  quadrantQ2: "#7A9E7E",   // Not Urgent + Important -- sage (Schedule)
-  quadrantQ3: "#C49A6C",   // Urgent + Not Important -- amber (Delegate)
-  quadrantQ4: "#B09070",   // Not Urgent + Not Important -- tan (Eliminate)
+  // Quadrant colors (Priority Matrix) -- tag text on the matching *Bg tint (>= 4.5:1)
+  quadrantQ1: "#9E3B46",   // Urgent + Important -- rosewood (Do Now)
+  quadrantQ1Bg: "#F3E7E9",
+  quadrantQ2: "#6E5082",   // Not Urgent + Important -- plum (Schedule)
+  quadrantQ2Bg: "#EEEAF0",
+  quadrantQ3: "#7D5F14",   // Urgent + Not Important -- ochre (Delegate)
+  quadrantQ3Bg: "#EFECE3",
+  quadrantQ4: "#6B6157",   // Not Urgent + Not Important -- stone (Eliminate)
+  quadrantQ4Bg: "#EDECEB",
 
   // Chart palette (data visualization, Streaks-style two-tone)
-  chartFill: "#C0603C",
+  chartFill: "#B5876A",    // clay -- past days
+  chartToday: "#7A4E33",   // deep clay -- today's bar / heatmap outline
   chartFillLight: "#F0D9CE",
   chartFillAlt: "#7A9E7E",
   chartFillAltLight: "#DCE9DD",
