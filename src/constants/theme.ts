@@ -80,6 +80,8 @@ export const Colors = {
   focusDark: "#1E120C",
   focusDarkSurface: "#2C1E14",
   focusDarkMuted: "#3D2A1C",
+  focusTextSecondary: "#C9B8A8", // ~9:1 on focusDark
+  focusTextMuted: "#A8968A",     // ~5.7:1 on focusDarkSurface -- smallest legible text
 } as const;
 
 // Typography
