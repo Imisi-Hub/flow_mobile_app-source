@@ -1,34 +1,49 @@
 import React from "react";
-import { Tabs } from "expo-router";
-import { Platform, StyleSheet, View, Text } from "react-native";
-import { Colors, FontFamily, FontSize, Radius, Shadows } from "@/src/constants/theme";
-
-// ─── Tab Icons (inline SVG-style using React Native shapes) ──────────────────
-// Using @expo/vector-icons (bundled with Expo) for iconography.
-// Replace with custom SVG icons in the UI polish pass.
-
+import { Tabs, useSegments } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { StyleSheet, View, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { Colors, FontFamily, Radius, Shadows, Spacing } from "@/src/constants/theme";
+import {
+  useTabBarHeight,
+  TAB_BAR_BASE_HEIGHT,
+  TAB_BAR_PADDING_TOP,
+  TAB_BAR_PADDING_BOTTOM,
+} from "@/src/hooks/useTabBarHeight";
+
+// The tab item button adds 5pt padding on every side around the icon slot.
+const TAB_ITEM_PADDING = 5;
+const ICON_SLOT_HEIGHT =
+  TAB_BAR_BASE_HEIGHT - TAB_BAR_PADDING_TOP - TAB_BAR_PADDING_BOTTOM - TAB_ITEM_PADDING * 2;
+
+// ─── Tab Icon + label ─────────────────────────────────────────────────────────
+// The label lives inside the icon so the active pill can wrap both. The icon
+// slot is stretched to the full item width (tabBarIconStyle) so labels never
+// truncate.
 
 type TabIconProps = {
   name: React.ComponentProps<typeof Ionicons>["name"];
   focused: boolean;
   label: string;
+  dark: boolean;
 };
 
-function TabIcon({ name, focused, label }: TabIconProps) {
+function TabIcon({ name, focused, label, dark }: TabIconProps) {
+  const activeColor = dark ? Colors.textOnDark : Colors.primaryText;
+  const inactiveColor = dark ? Colors.focusTextMuted : Colors.textTertiary;
+  const color = focused ? activeColor : inactiveColor;
   return (
-    <View style={[styles.iconWrapper, focused && styles.iconWrapperActive]}>
-      <Ionicons
-        name={name}
-        size={22}
-        color={focused ? Colors.primary : Colors.textTertiary}
-      />
+    <View
+      style={[
+        styles.pill,
+        focused && { backgroundColor: dark ? Colors.focusDarkMuted : Colors.primaryMuted },
+      ]}
+    >
+      <Ionicons name={name} size={20} color={color} />
       <Text
-        style={[
-          styles.tabLabel,
-          focused ? styles.tabLabelActive : styles.tabLabelInactive,
-        ]}
+        style={[styles.tabLabel, { color }, focused && styles.tabLabelActive]}
         numberOfLines={1}
+        allowFontScaling={false}
       >
         {label}
       </Text>
@@ -36,108 +51,91 @@ function TabIcon({ name, focused, label }: TabIconProps) {
   );
 }
 
+const TABS = [
+  { name: "dashboard", label: "Today", icon: "grid" },
+  { name: "projects", label: "Projects", icon: "folder" },
+  { name: "insights", label: "Insights", icon: "bar-chart" },
+  { name: "focus", label: "Focus", icon: "timer" },
+] as const;
+
 // ─── Bottom Tab Layout ────────────────────────────────────────────────────────
 
 export default function TabLayout() {
+  const tabBar = useTabBarHeight();
+  const segments = useSegments();
+  // Focus is a dark screen: the tab bar and status bar follow it.
+  const dark = segments[segments.length - 1] === "focus";
+
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarShowLabel: false, // We render labels inside the icon component
-        tabBarStyle: styles.tabBar,
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.textTertiary,
-      }}
-    >
-      <Tabs.Screen
-        name="dashboard"
-        options={{
-          title: "Dashboard",
-          tabBarIcon: ({ focused }) => (
-            <TabIcon
-              name={focused ? "grid" : "grid-outline"}
-              focused={focused}
-              label="Dashboard"
-            />
-          ),
+    <>
+      <StatusBar style={dark ? "light" : "dark"} />
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarShowLabel: false, // label is rendered inside TabIcon
+          tabBarStyle: [
+            styles.tabBar,
+            {
+              height: tabBar.height,
+              paddingBottom: tabBar.paddingBottom,
+              backgroundColor: dark ? Colors.focusDark : Colors.surface,
+              borderTopColor: dark ? Colors.focusDarkMuted : "transparent",
+            },
+          ],
+          tabBarIconStyle: styles.iconSlot,
         }}
-      />
-      <Tabs.Screen
-        name="projects"
-        options={{
-          title: "Projects",
-          tabBarIcon: ({ focused }) => (
-            <TabIcon
-              name={focused ? "folder" : "folder-outline"}
-              focused={focused}
-              label="Projects"
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="insights"
-        options={{
-          title: "Insights",
-          tabBarIcon: ({ focused }) => (
-            <TabIcon
-              name={focused ? "bar-chart" : "bar-chart-outline"}
-              focused={focused}
-              label="Insights"
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="focus"
-        options={{
-          title: "Focus",
-          tabBarIcon: ({ focused }) => (
-            <TabIcon
-              name={focused ? "timer" : "timer-outline"}
-              focused={focused}
-              label="Focus"
-            />
-          ),
-        }}
-      />
-    </Tabs>
+      >
+        {TABS.map((tab) => (
+          <Tabs.Screen
+            key={tab.name}
+            name={tab.name}
+            options={{
+              title: tab.label,
+              tabBarLabel: tab.label,
+              tabBarAccessibilityLabel: `${tab.label} tab`,
+              tabBarIcon: ({ focused }) => (
+                <TabIcon
+                  name={focused ? tab.icon : `${tab.icon}-outline`}
+                  focused={focused}
+                  label={tab.label}
+                  dark={dark}
+                />
+              ),
+            }}
+          />
+        ))}
+      </Tabs>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   tabBar: {
-    backgroundColor: Colors.surface,
-    borderTopWidth: 0,
-    height: Platform.OS === "ios" ? 84 : 64,
-    paddingBottom: Platform.OS === "ios" ? 20 : 4,
-    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: TAB_BAR_PADDING_TOP,
     ...Shadows.md,
     // Soft top shadow instead of a hard border line
     shadowOffset: { width: 0, height: -4 },
   },
-  iconWrapper: {
+  iconSlot: {
+    width: "100%",
+    height: ICON_SLOT_HEIGHT,
+  },
+  pill: {
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
+    gap: Spacing.xxs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
     borderRadius: Radius.lg,
-    minWidth: 56,
-  },
-  iconWrapperActive: {
-    backgroundColor: Colors.primaryMuted,
   },
   tabLabel: {
-    fontSize: 10,
-    letterSpacing: 0.3,
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 0.2,
   },
   tabLabelActive: {
     fontFamily: FontFamily.bodySemiBold,
-    color: Colors.primary,
-  },
-  tabLabelInactive: {
-    fontFamily: FontFamily.bodyRegular,
-    color: Colors.textTertiary,
   },
 });
