@@ -44,6 +44,7 @@ import {
   Animation,
 } from "@/src/constants/theme";
 import { WeeklyBarChart, BarDatum } from "@/src/components/WeeklyBarChart";
+import { useTabBarHeight } from "@/src/hooks/useTabBarHeight";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -269,6 +270,7 @@ function HydrationPrompt() {
 
 export default function DashboardScreen() {
   const [tasks, setTasks] = useState<Task[]>(TODAY_TASKS);
+  const { contentPaddingBottom } = useTabBarHeight();
 
   const toggleTask = useCallback((id: string) => {
     setTasks((prev) =>
@@ -288,7 +290,7 @@ export default function DashboardScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: contentPaddingBottom }]}
         showsVerticalScrollIndicator={false}
       >
         {/* ── Header ── */}
@@ -394,7 +396,6 @@ const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.lg,
-    paddingBottom: Spacing.section,
     gap: Spacing.base,
   },
 
@@ -664,7 +665,7 @@ const styles = StyleSheet.create({
     ...Shadows.xs,
   },
   chartHeader: {
-    gap: 2,
+    gap: Spacing.xxs,
   },
   chartTitle: {
     fontFamily: FontFamily.headingMedium,
@@ -674,6 +675,7 @@ const styles = StyleSheet.create({
   chartSubtitle: {
     fontFamily: FontFamily.bodyRegular,
     fontSize: FontSize.xs,
+    lineHeight: FontSize.xs * 1.5,
     color: Colors.textTertiary,
   },
 });

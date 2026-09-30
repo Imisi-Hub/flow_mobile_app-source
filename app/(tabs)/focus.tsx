@@ -48,6 +48,7 @@ import {
   Animation,
 } from "@/src/constants/theme";
 import { ProgressRing } from "@/src/components/ProgressRing";
+import { useTabBarHeight } from "@/src/hooks/useTabBarHeight";
 
 // ---------------------------------------------------------------------------
 // Types + data
@@ -135,6 +136,7 @@ export default function FocusScreen() {
   const [ambientSound, setAmbientSound] = useState(false);
   const [doNotDisturb, setDoNotDisturb] = useState(false);
 
+  const { contentPaddingBottom } = useTabBarHeight();
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Reanimated ring breath
@@ -211,7 +213,7 @@ export default function FocusScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: contentPaddingBottom }]}
         showsVerticalScrollIndicator={false}
         bounces={false}
       >
@@ -373,7 +375,6 @@ const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.lg,
-    paddingBottom: Spacing.section,
     gap: Spacing.xl,
     flexGrow: 1,
   },
