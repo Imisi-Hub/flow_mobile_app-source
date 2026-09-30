@@ -1,11 +1,13 @@
 /**
  * ProgressRing.tsx
- * Pure React Native circular ring using View + borderRadius + overflow.
- * Works without react-native-svg -- uses a clip technique with two half-circles.
- * Suitable for progress values 0..1.
+ * Circular progress ring drawn with react-native-svg.
+ * A single stroked Circle whose visible length is set via strokeDasharray /
+ * strokeDashoffset, rotated -90deg so 0 starts at 12 o'clock and grows clockwise.
+ * Suitable for progress values 0..1 (0 renders the track only).
  */
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
+import Svg, { Circle } from "react-native-svg";
 import { Colors, FontFamily, FontSize } from "@/src/constants/theme";
 
 type Props = {
@@ -17,6 +19,9 @@ type Props = {
   centerLabel?: string;
   centerSublabel?: string;
   centerLabelSize?: number;
+  labelColor?: string;
+  sublabelColor?: string;
+  accessibilityLabel?: string;
 };
 
 export function ProgressRing({
@@ -28,120 +33,58 @@ export function ProgressRing({
   centerLabel,
   centerSublabel,
   centerLabelSize = FontSize.xxl,
+  labelColor = Colors.textPrimary,
+  sublabelColor = Colors.textTertiary,
+  accessibilityLabel,
 }: Props) {
-  const clampedProgress = Math.min(1, Math.max(0, progress));
-  const halfSize = size / 2;
-  // Two-half-circle clip technique:
-  // We render a full track circle, then layer a filled arc on top.
-  // For progress <= 0.5 we rotate the right half; for > 0.5 we show full right + rotate left.
-  const angle = clampedProgress * 360;
-  const rightAngle = Math.min(angle, 180);
-  const leftAngle = Math.max(0, angle - 180);
+  const clamped = Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const center = size / 2;
 
   return (
     <View
-      style={{
-        width: size,
-        height: size,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
+      style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}
+      accessible={!!accessibilityLabel}
+      accessibilityRole={accessibilityLabel ? "progressbar" : undefined}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityValue={
+        accessibilityLabel ? { min: 0, max: 100, now: Math.round(clamped * 100) } : undefined
+      }
     >
-      {/* Track */}
-      <View
-        style={[
-          styles.ring,
-          {
-            width: size,
-            height: size,
-            borderRadius: halfSize,
-            borderWidth: strokeWidth,
-            borderColor: trackColor,
-            position: "absolute",
-          },
-        ]}
-      />
-
-      {/* Right half fill */}
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: halfSize,
-          position: "absolute",
-          overflow: "hidden",
-        }}
-      >
-        <View
-          style={{
-            width: halfSize,
-            height: size,
-            position: "absolute",
-            right: 0,
-            overflow: "hidden",
-          }}
-        >
-          <View
-            style={{
-              width: size,
-              height: size,
-              borderRadius: halfSize,
-              borderWidth: strokeWidth,
-              borderColor: fillColor,
-              position: "absolute",
-              right: 0,
-              transform: [{ rotate: `${rightAngle - 180}deg` }],
-            }}
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle
+          cx={center}
+          cy={center}
+          r={radius}
+          stroke={trackColor}
+          strokeWidth={strokeWidth}
+          fill="none"
+        />
+        {clamped > 0 ? (
+          <Circle
+            cx={center}
+            cy={center}
+            r={radius}
+            stroke={fillColor}
+            strokeWidth={strokeWidth}
+            fill="none"
+            strokeLinecap="round"
+            strokeDasharray={`${circumference} ${circumference}`}
+            strokeDashoffset={circumference * (1 - clamped)}
+            transform={`rotate(-90 ${center} ${center})`}
           />
-        </View>
-      </View>
-
-      {/* Left half fill (only shown for progress > 0.5) */}
-      {leftAngle > 0 && (
-        <View
-          style={{
-            width: size,
-            height: size,
-            borderRadius: halfSize,
-            position: "absolute",
-            overflow: "hidden",
-          }}
-        >
-          <View
-            style={{
-              width: halfSize,
-              height: size,
-              position: "absolute",
-              left: 0,
-              overflow: "hidden",
-            }}
-          >
-            <View
-              style={{
-                width: size,
-                height: size,
-                borderRadius: halfSize,
-                borderWidth: strokeWidth,
-                borderColor: fillColor,
-                position: "absolute",
-                left: 0,
-                transform: [{ rotate: `${leftAngle}deg` }],
-              }}
-            />
-          </View>
-        </View>
-      )}
+        ) : null}
+      </Svg>
 
       {/* Center content */}
       {centerLabel ? (
         <View style={styles.center}>
-          <Text
-            style={[styles.centerLabel, { fontSize: centerLabelSize }]}
-          >
+          <Text style={[styles.centerLabel, { fontSize: centerLabelSize, color: labelColor }]}>
             {centerLabel}
           </Text>
           {centerSublabel ? (
-            <Text style={styles.centerSublabel}>{centerSublabel}</Text>
+            <Text style={[styles.centerSublabel, { color: sublabelColor }]}>{centerSublabel}</Text>
           ) : null}
         </View>
       ) : null}
@@ -150,7 +93,6 @@ export function ProgressRing({
 }
 
 const styles = StyleSheet.create({
-  ring: {},
   center: {
     alignItems: "center",
     gap: 2,
@@ -158,13 +100,11 @@ const styles = StyleSheet.create({
   },
   centerLabel: {
     fontFamily: FontFamily.headingBold,
-    color: Colors.textPrimary,
     textAlign: "center",
   },
   centerSublabel: {
     fontFamily: FontFamily.bodyRegular,
     fontSize: FontSize.xs,
-    color: Colors.textTertiary,
     textAlign: "center",
   },
 });
