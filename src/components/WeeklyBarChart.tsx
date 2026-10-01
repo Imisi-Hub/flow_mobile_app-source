@@ -2,60 +2,99 @@
  * WeeklyBarChart.tsx
  * Pure React Native bar chart for weekly activity.
  * No external charting dependency.
- * Renders 7 bars (Mon-Sun) with value labels and optional today highlight.
+ * Renders 7 bars (Mon-Sun) with optional value labels and a today highlight.
+ * Day labels always sit below the bars; value labels get their own fixed row
+ * above, so nothing overlaps a title/subtitle placed above the chart.
+ *
+ * value === null  -> no data yet (future day): empty track, muted label
+ * value === 0     -> a real zero: empty track, normal label
  */
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { Colors, FontFamily, FontSize, Radius, Spacing } from "@/src/constants/theme";
 
 export type BarDatum = {
-  day: string;   // "M" | "T" | "W" | "T" | "F" | "S" | "S"
-  value: number; // raw value
+  day: string;          // "M" | "T" | "W" | "T" | "F" | "S" | "S"
+  value: number | null; // raw value, null = no data (future)
   isToday?: boolean;
 };
 
 type Props = {
   data: BarDatum[];
   height?: number;
-  fillColor?: string;
-  todayColor?: string;
-  trackColor?: string;
+  /** "onDark" for terracotta / dark surfaces */
+  variant?: "light" | "onDark";
   showValues?: boolean;
+  accessibilityLabel?: string;
 };
+
+const MIN_VISIBLE_BAR = 6;
+
+const PALETTE = {
+  light: {
+    fill: Colors.chartFill,
+    today: Colors.chartToday,
+    track: Colors.chartTrack,
+    label: Colors.textTertiary,
+    labelToday: Colors.textPrimary,
+    labelFuture: Colors.textDisabled,
+  },
+  onDark: {
+    fill: Colors.textOnDark + "8C",
+    today: Colors.textOnDark,
+    track: Colors.textOnDark + "26",
+    label: Colors.textOnDark,
+    labelToday: Colors.textOnDark,
+    labelFuture: Colors.textOnDark + "99",
+  },
+} as const;
 
 export function WeeklyBarChart({
   data,
   height = 80,
-  fillColor = Colors.chartFill,
-  todayColor = Colors.primary,
-  trackColor = Colors.chartTrack,
+  variant = "light",
   showValues = false,
+  accessibilityLabel,
 }: Props) {
-  const max = Math.max(...data.map((d) => d.value), 1);
+  const palette = PALETTE[variant];
+  const max = Math.max(...data.map((d) => d.value ?? 0), 1);
 
   return (
-    <View style={[styles.container, { height: showValues ? height + 20 : height }]}>
+    <View
+      style={styles.container}
+      accessible={!!accessibilityLabel}
+      accessibilityRole={accessibilityLabel ? "image" : undefined}
+      accessibilityLabel={accessibilityLabel}
+    >
       {data.map((d, i) => {
-        const barH = Math.max(4, (d.value / max) * height);
-        const color = d.isToday ? todayColor : fillColor;
+        const hasBar = d.value !== null && d.value > 0;
+        const barH = hasBar ? Math.max(MIN_VISIBLE_BAR, ((d.value ?? 0) / max) * height) : 0;
+        const labelColor =
+          d.value === null ? palette.labelFuture : d.isToday ? palette.labelToday : palette.label;
         return (
           <View key={i} style={styles.barWrapper}>
-            {showValues && d.value > 0 ? (
-              <Text style={styles.valueLabel}>{d.value}</Text>
+            {showValues ? (
+              <Text style={[styles.valueLabel, { color: palette.label }]} numberOfLines={1}>
+                {hasBar ? d.value : " "}
+              </Text>
             ) : null}
-            <View style={[styles.track, { height, backgroundColor: trackColor }]}>
-              <View
-                style={[
-                  styles.bar,
-                  {
-                    height: barH,
-                    backgroundColor: color,
-                    opacity: d.isToday ? 1 : 0.7,
-                  },
-                ]}
-              />
+            <View style={[styles.track, { height, backgroundColor: palette.track }]}>
+              {hasBar ? (
+                <View
+                  style={[
+                    styles.bar,
+                    { height: barH, backgroundColor: d.isToday ? palette.today : palette.fill },
+                  ]}
+                />
+              ) : null}
             </View>
-            <Text style={[styles.dayLabel, d.isToday && styles.dayLabelToday]}>
+            <Text
+              style={[
+                styles.dayLabel,
+                { color: labelColor },
+                d.isToday && styles.dayLabelToday,
+              ]}
+            >
               {d.day}
             </Text>
           </View>
@@ -74,7 +113,7 @@ const styles = StyleSheet.create({
   barWrapper: {
     flex: 1,
     alignItems: "center",
-    gap: Spacing.xxs,
+    gap: Spacing.xs,
   },
   track: {
     width: "100%",
@@ -87,17 +126,16 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
   },
   dayLabel: {
-    fontFamily: FontFamily.bodyRegular,
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.xs,
-    color: Colors.textTertiary,
+    lineHeight: FontSize.xs * 1.4,
   },
   dayLabelToday: {
-    fontFamily: FontFamily.bodySemiBold,
-    color: Colors.primary,
+    fontFamily: FontFamily.bodyBold,
   },
   valueLabel: {
     fontFamily: FontFamily.bodySemiBold,
-    fontSize: 9,
-    color: Colors.textTertiary,
+    fontSize: 10,
+    lineHeight: 14,
   },
 });

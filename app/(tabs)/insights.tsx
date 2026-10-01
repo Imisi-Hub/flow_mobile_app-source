@@ -36,6 +36,7 @@ import {
 import { WeeklyBarChart, BarDatum } from "@/src/components/WeeklyBarChart";
 import { StreakHeatmap, HeatmapCell } from "@/src/components/StreakHeatmap";
 import { ProgressRing } from "@/src/components/ProgressRing";
+import { useTabBarHeight } from "@/src/hooks/useTabBarHeight";
 
 // ---------------------------------------------------------------------------
 // Sample data
@@ -127,10 +128,11 @@ function InitialsAvatar({ initials, color, size = 36 }: { initials: string; colo
 // ---------------------------------------------------------------------------
 
 export default function InsightsScreen() {
+  const { contentPaddingBottom } = useTabBarHeight();
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: contentPaddingBottom }]}
         showsVerticalScrollIndicator={false}
       >
         {/* ── Header ── */}
@@ -154,10 +156,13 @@ export default function InsightsScreen() {
               size={80}
               strokeWidth={8}
               progress={0.72}
-              fillColor={Colors.primary}
+              trackColor={Colors.textOnDark + "33"}
+              fillColor={Colors.textOnDark}
               centerLabel="72%"
               centerSublabel="fit"
               centerLabelSize={FontSize.md}
+              labelColor={Colors.textOnDark}
+              sublabelColor={Colors.textOnDark}
             />
           </View>
         </View>
@@ -207,14 +212,11 @@ export default function InsightsScreen() {
 
         {/* ── Weekly rhythm chart ── */}
         <View style={styles.chartCard}>
-          <Text style={styles.chartTitle}>Weekly rhythm</Text>
-          <Text style={styles.chartSubtitle}>focus minutes per day</Text>
-          <WeeklyBarChart
-            data={WEEKLY_DATA}
-            height={80}
-            fillColor={Colors.chartFill}
-            showValues
-          />
+          <View style={styles.chartHeader}>
+            <Text style={styles.chartTitle}>Weekly rhythm</Text>
+            <Text style={styles.chartSubtitle}>focus minutes per day</Text>
+          </View>
+          <WeeklyBarChart data={WEEKLY_DATA} height={80} showValues />
         </View>
 
         {/* ── Streak heatmap (Streaks-style calendar) ── */}
@@ -355,7 +357,6 @@ const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.lg,
-    paddingBottom: Spacing.section,
     gap: Spacing.base,
   },
 
@@ -406,9 +407,7 @@ const styles = StyleSheet.create({
     opacity: 0.75,
     lineHeight: FontSize.xs * 1.6,
   },
-  archetypeRingWrap: {
-    opacity: 0.9,
-  },
+  archetypeRingWrap: {},
 
   // Efficiency row
   efficiencyRow: {
@@ -469,8 +468,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: Spacing.base,
-    gap: Spacing.sm,
+    gap: Spacing.base,
     ...Shadows.xs,
+  },
+  chartHeader: {
+    gap: Spacing.xxs,
   },
   chartTitle: {
     fontFamily: FontFamily.headingMedium,
@@ -480,6 +482,7 @@ const styles = StyleSheet.create({
   chartSubtitle: {
     fontFamily: FontFamily.bodyRegular,
     fontSize: FontSize.xs,
+    lineHeight: FontSize.xs * 1.5,
     color: Colors.textTertiary,
   },
 

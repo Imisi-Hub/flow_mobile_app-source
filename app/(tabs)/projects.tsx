@@ -31,6 +31,7 @@ import {
   TextStyles,
 } from "@/src/constants/theme";
 import { WeeklyBarChart, BarDatum } from "@/src/components/WeeklyBarChart";
+import { useTabBarHeight } from "@/src/hooks/useTabBarHeight";
 
 // ---------------------------------------------------------------------------
 // Types + sample data
@@ -164,6 +165,7 @@ function TaskListItem({ task, onToggle }: { task: ProjectTask; onToggle: (id: st
 export default function ProjectsScreen() {
   const [activeDomain, setActiveDomain] = useState<Domain>("all");
   const [tasks, setTasks] = useState<ProjectTask[]>(TASKS);
+  const { contentPaddingBottom } = useTabBarHeight();
 
   const domains: { key: Domain; label: string }[] = [
     { key: "all", label: "All" },
@@ -191,7 +193,7 @@ export default function ProjectsScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: contentPaddingBottom }]}
         showsVerticalScrollIndicator={false}
       >
         {/* ── Header ── */}
@@ -239,11 +241,7 @@ export default function ProjectsScreen() {
               <Text style={styles.chartCaption}>tasks done this week</Text>
             </View>
             <View style={styles.chartRight}>
-              <WeeklyBarChart
-                data={WEEKLY_DATA}
-                height={60}
-                fillColor={Colors.chartFill}
-              />
+              <WeeklyBarChart data={WEEKLY_DATA} height={56} variant="onDark" />
             </View>
           </View>
         </View>
@@ -295,7 +293,6 @@ const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.lg,
-    paddingBottom: Spacing.section,
     gap: Spacing.base,
   },
 
@@ -348,9 +345,10 @@ const styles = StyleSheet.create({
 
   // Chart card
   chartCard: {
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.primarySurface,
     borderRadius: Radius.xl,
-    padding: Spacing.base,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.lg,
     ...Shadows.sm,
   },
   chartRow: {
@@ -365,11 +363,12 @@ const styles = StyleSheet.create({
     lineHeight: FontSize.xxxl * 1.1,
   },
   chartCaption: {
-    fontFamily: FontFamily.bodyRegular,
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.xs,
     color: Colors.textOnDark,
-    opacity: 0.7,
     marginTop: 2,
+    // keep clear of the day-label row under the bars
+    marginBottom: FontSize.xs * 1.4 + Spacing.xs,
   },
   chartRight: {
     flex: 1,
