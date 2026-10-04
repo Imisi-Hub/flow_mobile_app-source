@@ -46,6 +46,7 @@ export const Colors = {
   warning: "#C49A2C",
   error: "#B84848",
   info: "#4A7A9E",
+  gold: "#94701A",          // leaderboard #1 -- AA on white (warning is decorative-only)
 
   // Quadrant colors (Priority Matrix) -- tag text on the matching *Bg tint (>= 4.5:1)
   quadrantQ1: "#9E3B46",   // Urgent + Important -- rosewood (Do Now)
