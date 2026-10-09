@@ -243,7 +243,6 @@ export default function InsightsScreen() {
           </View>
           <StreakHeatmap
             weeks={HEATMAP_DATA}
-            fillColor={Colors.chartFill}
           />
         </View>
 

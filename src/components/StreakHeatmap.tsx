@@ -1,98 +1,146 @@
 /**
  * StreakHeatmap.tsx
- * 5-week calendar heatmap (Streaks-style) using pure React Native Views.
- * Each cell is a small rounded square, color-intensity driven by activity value.
+ * Calendar heatmap (Streaks-style) using pure React Native Views.
+ * One row per week (oldest first, labelled with its Monday), one square
+ * column per weekday (Mon-Sun). Colour intensity = activity level 0..4.
+ * Future days render as empty outlined cells; today gets a dark outline.
  */
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { Colors, FontFamily, FontSize, Radius, Spacing } from "@/src/constants/theme";
 
 export type HeatmapCell = {
-  date: string;   // YYYY-MM-DD
-  value: number;  // 0..4 intensity level
+  date: string;          // YYYY-MM-DD
+  value: number | null;  // 0..4 intensity level, null = future
   isToday?: boolean;
 };
 
 type Props = {
-  weeks: HeatmapCell[][];  // array of 7-day arrays, oldest first
-  fillColor?: string;
-  dayLabels?: string[];
+  weeks: HeatmapCell[][];  // array of 7-day arrays (Mon-Sun), oldest first
+  weekLabels?: string[];   // one per week row, e.g. "26 Oct"
+  dayLabels?: readonly string[];
+  accessibilityLabel?: string;
 };
 
-const INTENSITY_ALPHA = ["08", "30", "60", "90", "FF"];
+/** Level 0 (none) .. 4 (most). Exported so legends use the same ramp. */
+export const HEATMAP_LEVEL_COLORS = [
+  Colors.chartGrid,
+  "#EAD7C6",
+  "#D6B193",
+  "#BC8B6A",
+  "#8E5C3F",
+] as const;
 
 export function StreakHeatmap({
   weeks,
-  fillColor = Colors.chartFill,
+  weekLabels,
   dayLabels = ["M", "T", "W", "T", "F", "S", "S"],
+  accessibilityLabel,
 }: Props) {
   return (
-    <View style={styles.container}>
-      {/* Day labels column */}
-      <View style={styles.dayLabelsCol}>
+    <View
+      style={styles.container}
+      accessible={!!accessibilityLabel}
+      accessibilityRole={accessibilityLabel ? "image" : undefined}
+      accessibilityLabel={accessibilityLabel}
+    >
+      {/* Weekday header */}
+      <View style={styles.row}>
+        {weekLabels ? <View style={styles.weekLabelCol} /> : null}
         {dayLabels.map((d, i) => (
           <Text key={i} style={styles.dayLabel}>{d}</Text>
         ))}
       </View>
-      {/* Weeks columns */}
-      <View style={styles.grid}>
-        {weeks.map((week, wi) => (
-          <View key={wi} style={styles.weekCol}>
-            {week.map((cell, di) => {
-              const alpha = INTENSITY_ALPHA[Math.min(cell.value, 4)];
-              const bg = cell.value === 0
-                ? Colors.chartGrid
-                : fillColor + alpha;
-              return (
-                <View
-                  key={di}
-                  style={[
-                    styles.cell,
-                    { backgroundColor: bg },
-                    cell.isToday && styles.cellToday,
-                  ]}
-                />
-              );
-            })}
-          </View>
-        ))}
-      </View>
+
+      {weeks.map((week, wi) => (
+        <View key={wi} style={styles.row}>
+          {weekLabels ? (
+            <Text style={styles.weekLabel} numberOfLines={1}>{weekLabels[wi]}</Text>
+          ) : null}
+          {week.map((cell) => (
+            <View
+              key={cell.date}
+              style={[
+                styles.cell,
+                cell.value === null
+                  ? styles.cellFuture
+                  : { backgroundColor: HEATMAP_LEVEL_COLORS[Math.min(cell.value, 4)] },
+                cell.isToday && styles.cellToday,
+              ]}
+            />
+          ))}
+        </View>
+      ))}
     </View>
   );
 }
 
+/** "Less [] [] [] [] [] More" */
+export function HeatmapLegend() {
+  return (
+    <View style={styles.legend}>
+      <Text style={styles.legendLabel}>Less</Text>
+      {HEATMAP_LEVEL_COLORS.map((c) => (
+        <View key={c} style={[styles.legendCell, { backgroundColor: c }]} />
+      ))}
+      <Text style={styles.legendLabel}>More</Text>
+    </View>
+  );
+}
+
+const CELL_GAP = 6;
+
 const styles = StyleSheet.create({
   container: {
-    flexDirection: "row",
-    gap: Spacing.xs,
+    gap: CELL_GAP,
   },
-  dayLabelsCol: {
-    gap: 3,
-    paddingTop: 2,
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: CELL_GAP,
+  },
+  weekLabelCol: {
+    width: 44,
+  },
+  weekLabel: {
+    width: 44,
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: FontSize.xs,
+    color: Colors.textTertiary,
   },
   dayLabel: {
-    fontFamily: FontFamily.bodyRegular,
-    fontSize: 9,
+    flex: 1,
+    textAlign: "center",
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: FontSize.xs,
     color: Colors.textTertiary,
-    width: 10,
-    height: 12,
-    lineHeight: 12,
-  },
-  grid: {
-    flex: 1,
-    flexDirection: "row",
-    gap: 3,
-  },
-  weekCol: {
-    flex: 1,
-    gap: 3,
   },
   cell: {
-    height: 12,
+    flex: 1,
+    aspectRatio: 1,
     borderRadius: Radius.xs,
   },
+  cellFuture: {
+    borderWidth: 1,
+    borderColor: Colors.chartGrid,
+  },
   cellToday: {
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
+    borderWidth: 2,
+    borderColor: Colors.textPrimary,
+  },
+  legend: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+  },
+  legendLabel: {
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: FontSize.xs,
+    color: Colors.textTertiary,
+  },
+  legendCell: {
+    width: 12,
+    height: 12,
+    borderRadius: 3,
   },
 });
