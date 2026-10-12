@@ -10,9 +10,10 @@
  *
  * All gamification expressed through data visualization:
  * - Streak: bold number + heatmap calendar
- * - XP: numeric count + thin progress bar
- * - Achievements: typographic milestone markers
+ * - XP: numeric count
+ * - Achievements: typographic milestone markers with progress to unlock
  * - Efficiency: circular progress ring
+ * Every number is derived from src/lib/sampleData (same source as Today/Projects).
  * No cartoon badges, no emoji as primary iconography, no confetti.
  */
 import React from "react";
@@ -33,64 +34,22 @@ import {
   Shadows,
   TextStyles,
 } from "@/src/constants/theme";
-import { WeeklyBarChart, BarDatum } from "@/src/components/WeeklyBarChart";
-import { StreakHeatmap, HeatmapCell } from "@/src/components/StreakHeatmap";
+import { WeeklyBarChart } from "@/src/components/WeeklyBarChart";
+import { StreakHeatmap, HeatmapLegend } from "@/src/components/StreakHeatmap";
 import { ProgressRing } from "@/src/components/ProgressRing";
+import { ProgressBar } from "@/src/components/ProgressBar";
+import { SectionHeader } from "@/src/components/SectionHeader";
 import { useTabBarHeight } from "@/src/hooks/useTabBarHeight";
+import { formatShortDate, pluralize } from "@/src/lib/dates";
+import {
+  ARCHETYPE,
+  FOCUS_EFFICIENCY,
+  HEALTH,
+  HISTORY_WEEKS,
+  useSampleStats,
+} from "@/src/lib/sampleData";
 
-// ---------------------------------------------------------------------------
-// Sample data
-// ---------------------------------------------------------------------------
-
-const WEEKLY_DATA: BarDatum[] = [
-  { day: "M", value: 90 },
-  { day: "T", value: 120 },
-  { day: "W", value: 45 },
-  { day: "T", value: 150 },
-  { day: "F", value: 80, isToday: true },
-  { day: "S", value: 0 },
-  { day: "S", value: 0 },
-];
-
-// 5 weeks x 7 days heatmap
-function buildHeatmap(): HeatmapCell[][] {
-  const today = new Date();
-  const weeks: HeatmapCell[][] = [];
-  // go back 4 full weeks + current partial week
-  for (let w = 4; w >= 0; w--) {
-    const week: HeatmapCell[] = [];
-    for (let d = 0; d < 7; d++) {
-      const date = new Date(today);
-      date.setDate(today.getDate() - (w * 7 + (6 - d)));
-      const dateStr = date.toISOString().slice(0, 10);
-      const isFuture = date > today;
-      const isToday = dateStr === today.toISOString().slice(0, 10);
-      week.push({
-        date: dateStr,
-        value: isFuture ? 0 : isToday ? 2 : Math.floor(Math.random() * 4),
-        isToday,
-      });
-    }
-    weeks.push(week);
-  }
-  return weeks;
-}
-
-const HEATMAP_DATA = buildHeatmap();
-
-const ACHIEVEMENTS = [
-  { id: "a1", label: "First Flow", milestone: "1 focus session", unlocked: true },
-  { id: "a2", label: "Week of Wins", milestone: "7-day streak", unlocked: true },
-  { id: "a3", label: "Deep Worker", milestone: "10 hours focused", unlocked: false },
-  { id: "a4", label: "Centurion", milestone: "100 tasks done", unlocked: false },
-];
-
-const LEADERBOARD = [
-  { rank: 1, initials: "SR", name: "Sarah R.", xp: 3420, isYou: false },
-  { rank: 2, initials: "JM", name: "James M.", xp: 2890, isYou: false },
-  { rank: 3, initials: "YO", name: "You", xp: 2640, isYou: true },
-  { rank: 4, initials: "PK", name: "Priya K.", xp: 2210, isYou: false },
-];
+const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -103,11 +62,11 @@ function InitialsAvatar({ initials, color, size = 36 }: { initials: string; colo
         width: size,
         height: size,
         borderRadius: Radius.full,
-        backgroundColor: color + "22",
+        backgroundColor: color + "1F",
         justifyContent: "center",
         alignItems: "center",
         borderWidth: 1.5,
-        borderColor: color + "44",
+        borderColor: color + "55",
       }}
     >
       <Text
@@ -123,12 +82,45 @@ function InitialsAvatar({ initials, color, size = 36 }: { initials: string; colo
   );
 }
 
+function GardenMetric({
+  icon,
+  iconColor,
+  value,
+  goal,
+  unit,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>["name"];
+  iconColor: string;
+  value: number;
+  goal: number;
+  unit: string;
+}) {
+  return (
+    <View
+      style={styles.gardenItem}
+      accessible
+      accessibilityLabel={`${value.toLocaleString("en-US")} of ${goal.toLocaleString("en-US")} ${unit}`}
+    >
+      <Ionicons name={icon} size={20} color={iconColor} />
+      <Text style={styles.gardenValue}>
+        {value.toLocaleString("en-US")}
+        <Text style={styles.gardenGoal}> / {goal.toLocaleString("en-US")}</Text>
+      </Text>
+      <Text style={styles.gardenItemLabel}>{unit}</Text>
+      <ProgressBar progress={value / goal} color={iconColor} trackColor={Colors.surface} />
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Main screen
 // ---------------------------------------------------------------------------
 
 export default function InsightsScreen() {
+  const stats = useSampleStats();
   const { contentPaddingBottom } = useTabBarHeight();
+  const heatmapWeekLabels = stats.weekStarts.map((d) => formatShortDate(d, stats.today));
+
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <ScrollView
@@ -137,7 +129,7 @@ export default function InsightsScreen() {
       >
         {/* ── Header ── */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Insights</Text>
+          <Text style={styles.headerTitle} accessibilityRole="header">Insights</Text>
           <Text style={styles.headerSubtitle}>Your productivity pattern</Text>
         </View>
 
@@ -145,68 +137,54 @@ export default function InsightsScreen() {
         <View style={styles.archetypeCard}>
           <View style={styles.archetypeLeft}>
             <Text style={styles.archetypeOverline}>YOUR ARCHETYPE</Text>
-            <Text style={styles.archetypeName}>The Focused Strategist</Text>
-            <Text style={styles.archetypeDesc}>
-              You do your best work in long blocks before noon. Q2 tasks are your
-              blind spot -- try scheduling one daily.
-            </Text>
+            <Text style={styles.archetypeName}>{ARCHETYPE.name}</Text>
+            <Text style={styles.archetypeDesc}>{ARCHETYPE.description}</Text>
           </View>
-          <View style={styles.archetypeRingWrap}>
-            <ProgressRing
-              size={80}
-              strokeWidth={8}
-              progress={0.72}
-              trackColor={Colors.textOnDark + "33"}
-              fillColor={Colors.textOnDark}
-              centerLabel="72%"
-              centerSublabel="fit"
-              centerLabelSize={FontSize.md}
-              labelColor={Colors.textOnDark}
-              sublabelColor={Colors.textOnDark}
-            />
-          </View>
+          <ProgressRing
+            size={80}
+            strokeWidth={8}
+            progress={ARCHETYPE.fit}
+            trackColor={Colors.textOnDark + "33"}
+            fillColor={Colors.textOnDark}
+            centerLabel={percent(ARCHETYPE.fit)}
+            centerSublabel="fit"
+            centerLabelSize={FontSize.md}
+            labelColor={Colors.textOnDark}
+            sublabelColor={Colors.textOnDark}
+            accessibilityLabel={`Archetype fit ${percent(ARCHETYPE.fit)}`}
+          />
         </View>
 
-        {/* ── Efficiency ring + stats row ── */}
+        {/* ── Efficiency ring + stats row (equal-width cards) ── */}
         <View style={styles.efficiencyRow}>
-          <View style={styles.efficiencyRingCard}>
-            <Text style={styles.efficiencyLabel}>Focus efficiency</Text>
+          <View style={[styles.halfCard, styles.efficiencyRingCard]}>
+            <Text style={styles.cardLabel}>Focus efficiency</Text>
             <ProgressRing
-              size={100}
+              size={96}
               strokeWidth={10}
-              progress={0.68}
-              fillColor={Colors.sage}
+              progress={FOCUS_EFFICIENCY}
+              fillColor={Colors.domainPersonal}
               trackColor={Colors.sageMuted}
-              centerLabel="68%"
+              centerLabel={percent(FOCUS_EFFICIENCY)}
               centerSublabel="this week"
               centerLabelSize={FontSize.lg}
+              accessibilityLabel={`Focus efficiency ${percent(FOCUS_EFFICIENCY)} this week`}
             />
           </View>
-          <View style={styles.efficiencyStats}>
-            <View style={styles.efficiencyStat}>
-              <Text style={styles.efficiencyStatValue}>7</Text>
-              <Text style={styles.efficiencyStatLabel}>day streak</Text>
-              <View style={styles.efficiencyStatBar}>
-                <View style={[styles.efficiencyStatFill, { flex: 7/14, backgroundColor: Colors.primary }]} />
-                <View style={{ flex: 7/14 }} />
-              </View>
-            </View>
-            <View style={styles.efficiencyStat}>
-              <Text style={styles.efficiencyStatValue}>2640</Text>
-              <Text style={styles.efficiencyStatLabel}>XP total</Text>
-              <View style={styles.efficiencyStatBar}>
-                <View style={[styles.efficiencyStatFill, { flex: 2640/5000, backgroundColor: Colors.warning }]} />
-                <View style={{ flex: (5000-2640)/5000 }} />
-              </View>
-            </View>
-            <View style={styles.efficiencyStat}>
-              <Text style={styles.efficiencyStatValue}>32</Text>
-              <Text style={styles.efficiencyStatLabel}>tasks/week avg</Text>
-              <View style={styles.efficiencyStatBar}>
-                <View style={[styles.efficiencyStatFill, { flex: 32/50, backgroundColor: Colors.sage }]} />
-                <View style={{ flex: 18/50 }} />
-              </View>
-            </View>
+          <View style={[styles.halfCard, styles.efficiencyStats]}>
+            {[
+              { value: String(stats.streak), label: "day streak" },
+              { value: stats.xpTotal.toLocaleString("en-US"), label: "XP total" },
+              { value: String(stats.tasksPerWeekAvg), label: "tasks / week (4-wk avg)" },
+            ].map((s, i) => (
+              <React.Fragment key={s.label}>
+                {i > 0 && <View style={styles.statDivider} />}
+                <View style={styles.efficiencyStat} accessible accessibilityLabel={`${s.value} ${s.label}`}>
+                  <Text style={styles.efficiencyStatValue}>{s.value}</Text>
+                  <Text style={styles.efficiencyStatLabel}>{s.label}</Text>
+                </View>
+              </React.Fragment>
+            ))}
           </View>
         </View>
 
@@ -216,126 +194,121 @@ export default function InsightsScreen() {
             <Text style={styles.chartTitle}>Weekly rhythm</Text>
             <Text style={styles.chartSubtitle}>focus minutes per day</Text>
           </View>
-          <WeeklyBarChart data={WEEKLY_DATA} height={80} showValues />
+          <WeeklyBarChart
+            data={stats.weekFocus}
+            height={80}
+            showValues
+            accessibilityLabel="Focus minutes per day this week"
+          />
         </View>
 
         {/* ── Streak heatmap (Streaks-style calendar) ── */}
-        <View style={styles.heatmapCard}>
-          <View style={styles.heatmapHeader}>
+        <View style={styles.chartCard}>
+          <View style={styles.chartHeader}>
             <Text style={styles.chartTitle}>Activity</Text>
-            <View style={styles.heatmapLegend}>
-              <Text style={styles.legendLabel}>Less</Text>
-              {[0, 1, 2, 3, 4].map((v) => (
-                <View
-                  key={v}
-                  style={[
-                    styles.legendCell,
-                    {
-                      backgroundColor: v === 0
-                        ? Colors.chartGrid
-                        : Colors.chartFill + ["08", "30", "60", "90", "FF"][v],
-                    },
-                  ]}
-                />
-              ))}
-              <Text style={styles.legendLabel}>More</Text>
-            </View>
+            <Text style={styles.chartSubtitle}>
+              tasks completed · last {HISTORY_WEEKS} weeks
+            </Text>
           </View>
           <StreakHeatmap
-            weeks={HEATMAP_DATA}
+            weeks={stats.heatmap}
+            weekLabels={heatmapWeekLabels}
+            accessibilityLabel={`Activity heatmap for the last ${HISTORY_WEEKS} weeks`}
           />
+          <View style={styles.legendRow}>
+            <HeatmapLegend />
+          </View>
         </View>
 
         {/* ── Health garden (hydration + movement) ── */}
         <View style={styles.gardenCard}>
           <View style={styles.gardenHeader}>
-            <Ionicons name="leaf-outline" size={18} color={Colors.sage} />
+            <Ionicons name="leaf-outline" size={18} color={Colors.sageDark} />
             <Text style={styles.gardenTitle}>Health Garden</Text>
           </View>
           <View style={styles.gardenRow}>
-            {/* Hydration */}
-            <View style={styles.gardenItem}>
-              <Ionicons name="water-outline" size={20} color={Colors.info} />
-              <Text style={styles.gardenValue}>2/8</Text>
-              <Text style={styles.gardenItemLabel}>glasses</Text>
-              <View style={styles.gardenTrack}>
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <View
-                    key={i}
-                    style={[
-                      styles.gardenSegment,
-                      { backgroundColor: i < 2 ? Colors.info : Colors.chartGrid },
-                    ]}
-                  />
-                ))}
-              </View>
-            </View>
+            <GardenMetric
+              icon="water-outline"
+              iconColor={Colors.info}
+              value={HEALTH.water.count}
+              goal={HEALTH.water.goal}
+              unit="glasses"
+            />
             <View style={styles.gardenDivider} />
-            {/* Movement */}
-            <View style={styles.gardenItem}>
-              <Ionicons name="walk-outline" size={20} color={Colors.sage} />
-              <Text style={styles.gardenValue}>4,230</Text>
-              <Text style={styles.gardenItemLabel}>steps</Text>
-              <View style={styles.gardenTrack}>
-                <View style={[styles.gardenProgressFill, { flex: 4230 / 10000, backgroundColor: Colors.sage }]} />
-                <View style={{ flex: (10000 - 4230) / 10000 }} />
-              </View>
-            </View>
+            <GardenMetric
+              icon="walk-outline"
+              iconColor={Colors.sageDark}
+              value={HEALTH.steps.count}
+              goal={HEALTH.steps.goal}
+              unit="steps"
+            />
           </View>
         </View>
 
         {/* ── Achievements (typographic milestones, no badges) ── */}
-        <Text style={styles.sectionLabel}>MILESTONES</Text>
+        <SectionHeader title="Milestones" />
         <View style={styles.achievementsGrid}>
-          {ACHIEVEMENTS.map((a) => (
+          {stats.milestones.map((m) => (
             <View
-              key={a.id}
-              style={[
-                styles.achievementCard,
-                !a.unlocked && styles.achievementCardLocked,
-              ]}
+              key={m.id}
+              style={[styles.achievementCard, !m.unlocked && styles.achievementCardLocked]}
+              accessible
+              accessibilityLabel={
+                m.unlocked
+                  ? `${m.label}, unlocked, ${m.goalLabel}`
+                  : `${m.label}, locked, ${m.current} of ${m.goal}${m.unit}`
+              }
             >
-              {a.unlocked ? (
+              {m.unlocked ? (
                 <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
               ) : (
                 <Ionicons name="lock-closed-outline" size={18} color={Colors.textTertiary} />
               )}
-              <Text
-                style={[
-                  styles.achievementLabel,
-                  !a.unlocked && styles.achievementLabelLocked,
-                ]}
-              >
-                {a.label}
-              </Text>
-              <Text style={styles.achievementMilestone}>{a.milestone}</Text>
+              <Text style={styles.achievementLabel}>{m.label}</Text>
+              <Text style={styles.achievementMilestone}>{m.goalLabel}</Text>
+              {!m.unlocked && (
+                <View style={styles.achievementProgress}>
+                  <ProgressBar
+                    progress={m.current / m.goal}
+                    color={Colors.textTertiary}
+                    trackColor={Colors.border}
+                    height={4}
+                  />
+                  <Text style={styles.achievementProgressText}>
+                    {m.current.toLocaleString("en-US")} / {m.goal.toLocaleString("en-US")}{m.unit}
+                  </Text>
+                </View>
+              )}
             </View>
           ))}
         </View>
 
         {/* ── Social leaderboard teaser ── */}
-        <Text style={styles.sectionLabel}>LEADERBOARD</Text>
+        <SectionHeader title="Leaderboard" right="Last 7 days · Friends" />
         <View style={styles.leaderboardCard}>
-          {LEADERBOARD.map((entry) => (
+          {stats.leaderboard.map((entry, idx) => (
             <View
-              key={entry.rank}
+              key={entry.name}
               style={[
                 styles.leaderRow,
+                idx < stats.leaderboard.length - 1 && styles.leaderRowDivider,
                 entry.isYou && styles.leaderRowYou,
               ]}
+              accessible
+              accessibilityLabel={`Rank ${entry.rank}, ${entry.name}, ${pluralize(entry.xp, "XP", "XP")}`}
             >
               <Text style={[styles.leaderRank, entry.rank === 1 && styles.leaderRankFirst]}>
                 {entry.rank}
               </Text>
               <InitialsAvatar
                 initials={entry.initials}
-                color={entry.isYou ? Colors.primary : Colors.sage}
+                color={entry.isYou ? Colors.primaryText : Colors.sageDark}
                 size={34}
               />
               <Text style={[styles.leaderName, entry.isYou && styles.leaderNameYou]}>
                 {entry.name}
               </Text>
-              <Text style={styles.leaderXP}>{entry.xp.toLocaleString()} XP</Text>
+              <Text style={styles.leaderXP}>{entry.xp.toLocaleString("en-US")} XP</Text>
             </View>
           ))}
         </View>
@@ -374,7 +347,7 @@ const styles = StyleSheet.create({
 
   // Archetype card
   archetypeCard: {
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.primarySurface,
     borderRadius: Radius.xxl,
     padding: Spacing.xl,
     flexDirection: "row",
@@ -390,7 +363,6 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.bodySemiBold,
     fontSize: FontSize.xs,
     color: Colors.textOnDark,
-    opacity: 0.65,
     letterSpacing: 1.5,
   },
   archetypeName: {
@@ -401,45 +373,47 @@ const styles = StyleSheet.create({
   },
   archetypeDesc: {
     fontFamily: FontFamily.bodyRegular,
-    fontSize: FontSize.xs,
+    fontSize: FontSize.sm,
     color: Colors.textOnDark,
-    opacity: 0.75,
-    lineHeight: FontSize.xs * 1.6,
+    lineHeight: FontSize.sm * 1.5,
   },
-  archetypeRingWrap: {},
 
-  // Efficiency row
+  // Efficiency row -- two equal cards, stretched to the same height
   efficiencyRow: {
     flexDirection: "row",
+    alignItems: "stretch",
     gap: Spacing.md,
   },
-  efficiencyRingCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.xl,
-    padding: Spacing.base,
-    alignItems: "center",
-    gap: Spacing.sm,
-    ...Shadows.xs,
-    flex: 0,
-    minWidth: 120,
-  },
-  efficiencyLabel: {
-    fontFamily: FontFamily.bodySemiBold,
-    fontSize: FontSize.xs,
-    color: Colors.textTertiary,
-    letterSpacing: 0.5,
-    textAlign: "center",
-  },
-  efficiencyStats: {
+  halfCard: {
     flex: 1,
     backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: Spacing.base,
-    gap: Spacing.md,
     ...Shadows.xs,
   },
+  efficiencyRingCard: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.md,
+  },
+  cardLabel: {
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
+    letterSpacing: 0.5,
+    textAlign: "center",
+  },
+  efficiencyStats: {
+    justifyContent: "center",
+  },
   efficiencyStat: {
-    gap: 3,
+    gap: 2,
+    paddingVertical: Spacing.xs,
+  },
+  statDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.border,
+    marginVertical: Spacing.xs,
   },
   efficiencyStatValue: {
     fontFamily: FontFamily.headingBold,
@@ -450,16 +424,6 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.bodyRegular,
     fontSize: FontSize.xs,
     color: Colors.textTertiary,
-  },
-  efficiencyStatBar: {
-    height: 3,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.chartTrack,
-    flexDirection: "row",
-    overflow: "hidden",
-  },
-  efficiencyStatFill: {
-    borderRadius: Radius.pill,
   },
 
   // Charts
@@ -484,34 +448,8 @@ const styles = StyleSheet.create({
     lineHeight: FontSize.xs * 1.5,
     color: Colors.textTertiary,
   },
-
-  // Heatmap
-  heatmapCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.xl,
-    padding: Spacing.base,
-    gap: Spacing.md,
-    ...Shadows.xs,
-  },
-  heatmapHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  heatmapLegend: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xxs,
-  },
-  legendLabel: {
-    fontFamily: FontFamily.bodyRegular,
-    fontSize: 9,
-    color: Colors.textTertiary,
-  },
-  legendCell: {
-    width: 10,
-    height: 10,
-    borderRadius: 2,
+  legendRow: {
+    alignItems: "flex-end",
   },
 
   // Garden
@@ -539,46 +477,27 @@ const styles = StyleSheet.create({
   gardenItem: {
     flex: 1,
     alignItems: "center",
-    gap: 4,
+    gap: Spacing.xs,
   },
   gardenValue: {
     fontFamily: FontFamily.headingBold,
     fontSize: FontSize.xl,
     color: Colors.textPrimary,
   },
+  gardenGoal: {
+    fontFamily: FontFamily.headingMedium,
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+  },
   gardenItemLabel: {
     fontFamily: FontFamily.bodyRegular,
     fontSize: FontSize.xs,
     color: Colors.textSecondary,
   },
-  gardenTrack: {
-    width: "100%",
-    height: 6,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.chartGrid,
-    flexDirection: "row",
-    gap: 2,
-    overflow: "hidden",
-  },
-  gardenSegment: {
-    flex: 1,
-    borderRadius: Radius.pill,
-  },
-  gardenProgressFill: {
-    borderRadius: Radius.pill,
-  },
   gardenDivider: {
     width: 1,
     backgroundColor: Colors.sage + "44",
     marginVertical: Spacing.sm,
-  },
-
-  sectionLabel: {
-    fontFamily: FontFamily.bodySemiBold,
-    fontSize: FontSize.xs,
-    color: Colors.textTertiary,
-    letterSpacing: 2,
-    marginTop: Spacing.sm,
   },
 
   // Achievements
@@ -597,20 +516,29 @@ const styles = StyleSheet.create({
     ...Shadows.xs,
   },
   achievementCardLocked: {
-    opacity: 0.45,
+    backgroundColor: Colors.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    ...Shadows.none,
   },
   achievementLabel: {
     fontFamily: FontFamily.headingMedium,
     fontSize: FontSize.base,
     color: Colors.textPrimary,
   },
-  achievementLabelLocked: {
-    color: Colors.textTertiary,
-  },
   achievementMilestone: {
     fontFamily: FontFamily.bodyRegular,
     fontSize: FontSize.xs,
-    color: Colors.textTertiary,
+    color: Colors.textSecondary,
+  },
+  achievementProgress: {
+    gap: Spacing.xs,
+    marginTop: Spacing.xs,
+  },
+  achievementProgressText: {
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
   },
 
   // Leaderboard
@@ -627,8 +555,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     gap: Spacing.md,
     minHeight: 56,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.divider,
+  },
+  leaderRowDivider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.border,
   },
   leaderRowYou: {
     backgroundColor: Colors.primaryMuted,
@@ -641,7 +571,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   leaderRankFirst: {
-    color: Colors.warning,
+    color: Colors.gold,
   },
   leaderName: {
     flex: 1,
@@ -651,7 +581,7 @@ const styles = StyleSheet.create({
   },
   leaderNameYou: {
     fontFamily: FontFamily.bodySemiBold,
-    color: Colors.primary,
+    color: Colors.primaryText,
   },
   leaderXP: {
     fontFamily: FontFamily.headingMedium,
