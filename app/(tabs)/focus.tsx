@@ -8,8 +8,9 @@
  * - Single oversized animated timer as the hero element -- the Pomodoro
  *   ring breathes with a spring pulse when active
  * - Session preset selector: large confident tap targets (Streaks-style)
- * - Ambient toggles and next-task preview below the fold
+ * - Ambient toggles (switch-style, visible on/off) and next-task preview
  * - Today's focus total at bottom
+ * - Up next + today's total come from src/lib/sampleData (same as Today)
  *
  * Motion: Reanimated spring breath on the ring, withTiming for start/pause.
  * No emoji as primary iconography. No decorative animations -- all motion
@@ -48,7 +49,10 @@ import {
   Animation,
 } from "@/src/constants/theme";
 import { ProgressRing } from "@/src/components/ProgressRing";
+import { QuadrantTag } from "@/src/components/QuadrantTag";
 import { useTabBarHeight } from "@/src/hooks/useTabBarHeight";
+import { DOMAIN_META } from "@/src/constants/taxonomy";
+import { useSampleStats } from "@/src/lib/sampleData";
 
 // ---------------------------------------------------------------------------
 // Types + data
@@ -66,15 +70,6 @@ const PRESETS: Preset[] = [
   { id: "45", label: "45 min", minutes: 45, description: "Deep work block" },
   { id: "90", label: "90 min", minutes: 90, description: "Ultradian rhythm" },
 ];
-
-const NEXT_TASK = {
-  title: "Review Q3 budget proposal",
-  domain: "Work",
-  quadrant: "Do Now",
-  domainColor: Colors.domainWork,
-};
-
-const TOTAL_FOCUS_TODAY_MIN = 95; // minutes
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -112,15 +107,25 @@ function AmbientToggle({
       style={[styles.ambientToggle, active && styles.ambientToggleActive]}
       onPress={onPress}
       activeOpacity={0.8}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: active }}
+      accessibilityLabel={label}
     >
       <Ionicons
         name={icon}
         size={18}
-        color={active ? Colors.textOnDark : Colors.textTertiary}
+        color={active ? Colors.textOnDark : Colors.focusTextSecondary}
       />
-      <Text style={[styles.ambientLabel, active && styles.ambientLabelActive]}>
+      <Text
+        style={[styles.ambientLabel, active && styles.ambientLabelActive]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
+      {/* Mini switch: track + knob, knob slides right when on */}
+      <View style={[styles.switchTrack, active && styles.switchTrackOn]}>
+        <View style={[styles.switchKnob, active && styles.switchKnobOn]} />
+      </View>
     </TouchableOpacity>
   );
 }
@@ -137,6 +142,7 @@ export default function FocusScreen() {
   const [doNotDisturb, setDoNotDisturb] = useState(false);
 
   const { contentPaddingBottom } = useTabBarHeight();
+  const { upNext, focusMinutesToday } = useSampleStats();
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Reanimated ring breath
@@ -202,6 +208,14 @@ export default function FocusScreen() {
     setSecondsLeft(selectedPreset.minutes * 60);
   }
 
+  // Skip ends the current session early
+  function handleSkip() {
+    setIsRunning(false);
+    setSecondsLeft(0);
+  }
+
+  const sessionStarted = isRunning || (secondsLeft > 0 && secondsLeft < totalSeconds);
+
   const ringStyle = useAnimatedStyle(() => ({
     transform: [{ scale: ringScale.value }],
   }));
@@ -219,7 +233,7 @@ export default function FocusScreen() {
       >
         {/* ── Header ── */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Focus</Text>
+          <Text style={styles.headerTitle} accessibilityRole="header">Focus</Text>
           {isRunning ? (
             <View style={styles.runningBadge}>
               <View style={styles.runningDot} />
@@ -240,6 +254,7 @@ export default function FocusScreen() {
               progress={progress}
               trackColor={Colors.focusDarkMuted}
               fillColor={Colors.primaryLight}
+              accessibilityLabel={`${formatTime(secondsLeft)} remaining`}
             />
             {/* Timer face overlaid on ring */}
             <View style={styles.timerFace}>
@@ -259,8 +274,10 @@ export default function FocusScreen() {
               onPress={handleReset}
               activeOpacity={0.75}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Reset timer"
             >
-              <Ionicons name="refresh" size={22} color={Colors.textOnDark} style={{ opacity: 0.6 }} />
+              <Ionicons name="refresh" size={22} color={Colors.focusTextSecondary} />
             </TouchableOpacity>
 
             {/* Start / Pause -- oversized confident tap target */}
@@ -270,6 +287,8 @@ export default function FocusScreen() {
                 style={styles.startButton}
                 onPress={handleStartPause}
                 activeOpacity={0.9}
+                accessibilityRole="button"
+                accessibilityLabel={isRunning ? "Pause session" : "Start session"}
               >
                 <Ionicons
                   name={isRunning ? "pause" : "play"}
@@ -279,15 +298,20 @@ export default function FocusScreen() {
               </TouchableOpacity>
             </Animated.View>
 
-            {/* Skip */}
+            {/* Skip -- only meaningful mid-session; hidden (but space kept) otherwise */}
             <TouchableOpacity
               id="focus-skip"
-              style={styles.secondaryButton}
-              onPress={handleReset}
+              style={[styles.secondaryButton, !sessionStarted && styles.hidden]}
+              onPress={handleSkip}
               activeOpacity={0.75}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              disabled={!sessionStarted}
+              accessibilityElementsHidden={!sessionStarted}
+              importantForAccessibility={sessionStarted ? "auto" : "no-hide-descendants"}
+              accessibilityRole="button"
+              accessibilityLabel="End session early"
             >
-              <Ionicons name="play-skip-forward" size={22} color={Colors.textOnDark} style={{ opacity: 0.6 }} />
+              <Ionicons name="play-skip-forward" size={22} color={Colors.focusTextSecondary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -304,6 +328,9 @@ export default function FocusScreen() {
                 onPress={() => handlePresetSelect(preset)}
                 activeOpacity={0.8}
                 disabled={isRunning}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: active, disabled: isRunning }}
+                accessibilityLabel={`${preset.label}, ${preset.description}`}
               >
                 <Text style={[styles.presetLabel, active && styles.presetLabelActive]}>
                   {preset.label}
@@ -337,24 +364,30 @@ export default function FocusScreen() {
         {/* ── Next task preview ── */}
         <View style={styles.nextTaskCard}>
           <Text style={styles.nextTaskOverline}>UP NEXT</Text>
-          <View style={styles.nextTaskRow}>
-            <View style={[styles.nextTaskDot, { backgroundColor: NEXT_TASK.domainColor }]} />
-            <Text style={styles.nextTaskTitle} numberOfLines={1}>
-              {NEXT_TASK.title}
-            </Text>
-            <View style={styles.nextTaskBadge}>
-              <Text style={styles.nextTaskBadgeText}>{NEXT_TASK.quadrant}</Text>
+          {upNext ? (
+            <View style={styles.nextTaskRow}>
+              <View
+                style={[styles.nextTaskDot, { backgroundColor: DOMAIN_META[upNext.domain].color }]}
+              />
+              <View style={styles.nextTaskBody}>
+                <Text style={styles.nextTaskTitle} numberOfLines={2}>
+                  {upNext.title}
+                </Text>
+                <QuadrantTag quadrant={upNext.quadrant} onDark />
+              </View>
             </View>
-          </View>
+          ) : (
+            <Text style={styles.nextTaskTitle}>Everything planned for today is done.</Text>
+          )}
         </View>
 
         {/* ── Today's focus total ── */}
         <View style={styles.focusTotalRow}>
-          <Ionicons name="time-outline" size={16} color={Colors.textTertiary} />
+          <Ionicons name="time-outline" size={16} color={Colors.focusTextMuted} />
           <Text style={styles.focusTotalText}>
             Today's focus:{" "}
             <Text style={styles.focusTotalValue}>
-              {formatFocusTotal(TOTAL_FOCUS_TODAY_MIN)}
+              {formatFocusTotal(focusMinutesToday)}
             </Text>
           </Text>
         </View>
@@ -379,10 +412,10 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
 
+  // Title with the tagline / running badge stacked underneath
   header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: Spacing.xs,
   },
   headerTitle: {
     fontFamily: FontFamily.headingSemiBold,
@@ -393,8 +426,8 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontFamily: FontFamily.bodyRegular,
     fontSize: FontSize.sm,
-    color: Colors.textOnDark,
-    opacity: 0.5,
+    lineHeight: FontSize.sm * 1.6,
+    color: Colors.focusTextSecondary,
   },
   runningBadge: {
     flexDirection: "row",
@@ -414,7 +447,7 @@ const styles = StyleSheet.create({
   runningLabel: {
     fontFamily: FontFamily.bodySemiBold,
     fontSize: FontSize.xs,
-    color: Colors.success,
+    color: Colors.sageLight,
     letterSpacing: 0.5,
   },
 
@@ -442,10 +475,9 @@ const styles = StyleSheet.create({
     letterSpacing: -2,
   },
   timerPhase: {
-    fontFamily: FontFamily.bodyRegular,
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.xs,
-    color: Colors.textOnDark,
-    opacity: 0.55,
+    color: Colors.focusTextSecondary,
     letterSpacing: 1,
     textTransform: "uppercase",
   },
@@ -467,9 +499,14 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: Radius.full,
-    backgroundColor: Colors.focusDarkSurface,
+    backgroundColor: Colors.focusDarkMuted,
+    borderWidth: 1,
+    borderColor: Colors.focusTextMuted + "55",
     justifyContent: "center",
     alignItems: "center",
+  },
+  hidden: {
+    opacity: 0,
   },
 
   // Presets
@@ -496,22 +533,19 @@ const styles = StyleSheet.create({
   presetLabel: {
     fontFamily: FontFamily.headingSemiBold,
     fontSize: FontSize.md,
-    color: Colors.textOnDark,
-    opacity: 0.6,
+    color: Colors.focusTextSecondary,
   },
   presetLabelActive: {
-    opacity: 1,
     color: Colors.textOnDark,
   },
   presetDesc: {
     fontFamily: FontFamily.bodyRegular,
     fontSize: FontSize.xs,
-    color: Colors.textOnDark,
-    opacity: 0.4,
+    color: Colors.focusTextMuted,
     textAlign: "center",
   },
   presetDescActive: {
-    opacity: 0.8,
+    color: Colors.textOnDark,
   },
 
   // Ambient
@@ -523,27 +557,52 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
     gap: Spacing.sm,
     backgroundColor: Colors.focusDarkSurface,
     borderRadius: Radius.xl,
     paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
     borderWidth: 1,
     borderColor: Colors.focusDarkMuted,
-    minHeight: 44,
+    minHeight: 48,
   },
   ambientToggleActive: {
     backgroundColor: Colors.primaryDark,
     borderColor: Colors.primaryLight,
   },
   ambientLabel: {
+    flex: 1,
     fontFamily: FontFamily.bodySemiBold,
     fontSize: FontSize.xs,
-    color: Colors.textTertiary,
+    color: Colors.focusTextSecondary,
     letterSpacing: 0.3,
   },
   ambientLabelActive: {
     color: Colors.textOnDark,
+  },
+  switchTrack: {
+    width: 30,
+    height: 18,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.focusDarkMuted,
+    borderWidth: 1,
+    borderColor: Colors.focusTextMuted,
+    padding: 2,
+    justifyContent: "center",
+  },
+  switchTrackOn: {
+    backgroundColor: Colors.primaryLight,
+    borderColor: Colors.primaryLight,
+  },
+  switchKnob: {
+    width: 12,
+    height: 12,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.focusTextMuted,
+  },
+  switchKnobOn: {
+    alignSelf: "flex-end",
+    backgroundColor: Colors.textOnDark,
   },
 
   // Next task
@@ -558,13 +617,12 @@ const styles = StyleSheet.create({
   nextTaskOverline: {
     fontFamily: FontFamily.bodySemiBold,
     fontSize: FontSize.xs,
-    color: Colors.textOnDark,
-    opacity: 0.4,
+    color: Colors.focusTextMuted,
     letterSpacing: 1.5,
   },
   nextTaskRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: Spacing.sm,
   },
   nextTaskDot: {
@@ -572,25 +630,18 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: Radius.full,
     flexShrink: 0,
+    // centre on the first line of the title
+    marginTop: (FontSize.base * 1.35 - 8) / 2,
+  },
+  nextTaskBody: {
+    flex: 1,
+    gap: Spacing.sm,
   },
   nextTaskTitle: {
-    flex: 1,
     fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.base,
+    lineHeight: FontSize.base * 1.35,
     color: Colors.textOnDark,
-    opacity: 0.85,
-  },
-  nextTaskBadge: {
-    backgroundColor: Colors.focusDarkMuted,
-    borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
-  },
-  nextTaskBadgeText: {
-    fontFamily: FontFamily.bodySemiBold,
-    fontSize: FontSize.xs,
-    color: Colors.textOnDark,
-    opacity: 0.6,
   },
 
   // Focus total
@@ -603,12 +654,10 @@ const styles = StyleSheet.create({
   focusTotalText: {
     fontFamily: FontFamily.bodyRegular,
     fontSize: FontSize.sm,
-    color: Colors.textOnDark,
-    opacity: 0.45,
+    color: Colors.focusTextMuted,
   },
   focusTotalValue: {
     fontFamily: FontFamily.headingMedium,
     color: Colors.textOnDark,
-    opacity: 0.8,
   },
 });
