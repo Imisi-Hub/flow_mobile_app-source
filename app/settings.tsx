@@ -34,6 +34,7 @@ import {
   TextStyles,
 } from "@/src/constants/theme";
 import { signOut } from "@/src/lib/supabase";
+import { USER, USER_INITIALS, useSampleStats } from "@/src/lib/sampleData";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -132,6 +133,7 @@ function SettingsRowItem({ row }: { row: SettingsRow }) {
 // ---------------------------------------------------------------------------
 
 export default function SettingsScreen() {
+  const stats = useSampleStats();
   const [notifications, setNotifications] = useState(true);
   const [dailySpark, setDailySpark] = useState(true);
   const [biometrics, setBiometrics] = useState(false);
@@ -289,18 +291,18 @@ export default function SettingsScreen() {
           {/* Initials avatar */}
           <View style={styles.profileAvatarWrap}>
             <View style={styles.profileAvatar}>
-              <Text style={styles.profileAvatarInitials}>A</Text>
+              <Text style={styles.profileAvatarInitials}>{USER_INITIALS}</Text>
             </View>
           </View>
           <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>Your Name</Text>
-            <Text style={styles.profileEmail}>your@email.com</Text>
+            <Text style={styles.profileName}>{USER.name}</Text>
+            <Text style={styles.profileEmail}>{USER.email}</Text>
             <View style={styles.profileXpRow}>
               <Ionicons name="star" size={12} color={Colors.warning} />
-              <Text style={styles.profileXp}>2,640 XP</Text>
+              <Text style={styles.profileXp}>{stats.xpTotal.toLocaleString("en-US")} XP</Text>
               <View style={styles.profileXpDivider} />
               <Ionicons name="flame" size={12} color={Colors.primary} />
-              <Text style={styles.profileStreak}>7-day streak</Text>
+              <Text style={styles.profileStreak}>{stats.streak}-day streak</Text>
             </View>
           </View>
           <TouchableOpacity
