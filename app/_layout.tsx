@@ -1,10 +1,9 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Stack } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider , onlineManager } from "@tanstack/react-query";
 import NetInfo from "@react-native-community/netinfo";
-import { onlineManager } from "@tanstack/react-query";
 import {
   useFonts,
   Lexend_400Regular,
@@ -21,7 +20,6 @@ import {
 import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { Colors, FontFamily, FontSize } from "@/src/constants/theme";
 import { initializeDatabase } from "@/src/lib/sqlite";
-import { useEffect } from "react";
 
 // ─── TanStack Query Client ────────────────────────────────────────────────────
 //

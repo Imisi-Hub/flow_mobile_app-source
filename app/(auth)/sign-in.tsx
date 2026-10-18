@@ -163,7 +163,7 @@ export default function SignInScreen() {
 
         {/* ── Footer ── */}
         <View style={styles.footerRow}>
-          <Text style={styles.footerText}>Don't have an account?  </Text>
+          <Text style={styles.footerText}>Don&apos;t have an account?  </Text>
           <Link href="/(auth)/sign-up" asChild>
             <TouchableOpacity id="go-to-sign-up">
               <Text style={styles.footerLink}>Sign up</Text>

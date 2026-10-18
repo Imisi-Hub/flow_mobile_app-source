@@ -35,9 +35,11 @@ export function TaskRow({ task, onToggle, meta }: Props) {
   }));
 
   function handlePress() {
-    scale.value = withSpring(0.9, Animation.spring.press, () => {
-      scale.value = withSpring(1, Animation.spring.press);
-    });
+    scale.set(
+      withSpring(0.9, Animation.spring.press, () => {
+        scale.set(withSpring(1, Animation.spring.press));
+      })
+    );
     onToggle(task.id);
   }
 

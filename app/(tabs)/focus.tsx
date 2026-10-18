@@ -24,9 +24,8 @@ import {
   TouchableOpacity,
   Pressable,
   Platform,
-} from "react-native";
+ ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ScrollView } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, {
   useSharedValue,
@@ -385,7 +384,7 @@ export default function FocusScreen() {
         <View style={styles.focusTotalRow}>
           <Ionicons name="time-outline" size={16} color={Colors.focusTextMuted} />
           <Text style={styles.focusTotalText}>
-            Today's focus:{" "}
+            Today&apos;s focus:{" "}
             <Text style={styles.focusTotalValue}>
               {formatFocusTotal(focusMinutesToday)}
             </Text>
