@@ -1,5 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
+import { AppState } from "react-native";
+import * as Linking from "expo-linking";
 
 // ─── Supabase Client ──────────────────────────────────────────────────────────
 //
@@ -22,6 +24,8 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
+export const isSupabaseConfigured = !!supabaseUrl && !!supabaseAnonKey;
+
 export const supabase = createClient(
   supabaseUrl ?? "https://placeholder.supabase.co",
   supabaseAnonKey ?? "placeholder-anon-key",
@@ -33,9 +37,25 @@ export const supabase = createClient(
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      // PKCE: email links come back with a one-time ?code= that we exchange
+      flowType: "pkce",
     },
   }
 );
+
+// Only refresh tokens while the app is in the foreground (Supabase guidance
+// for React Native -- avoids refresh storms from backgrounded apps).
+AppState.addEventListener("change", (state) => {
+  if (state === "active") supabase.auth.startAutoRefresh();
+  else supabase.auth.stopAutoRefresh();
+});
+
+/**
+ * Where Supabase email links (confirm signup, reset password) send the user.
+ * flow://auth-callback in builds; exp://.../--/auth-callback in Expo Go.
+ * Both patterns must be in Supabase → Authentication → URL Configuration.
+ */
+export const AUTH_REDIRECT_URL = Linking.createURL("auth-callback");
 
 // ─── Auth Helpers ─────────────────────────────────────────────────────────────
 
@@ -48,13 +68,37 @@ export async function signInWithEmail(email: string, password: string) {
   return data;
 }
 
-export async function signUpWithEmail(email: string, password: string) {
+export async function signUpWithEmail(email: string, password: string, displayName?: string) {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
+    options: {
+      emailRedirectTo: AUTH_REDIRECT_URL,
+      // read by the handle_new_user trigger to fill profiles.display_name
+      data: displayName ? { display_name: displayName } : undefined,
+    },
   });
   if (error) throw error;
   return data;
+}
+
+export async function sendPasswordReset(email: string) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${AUTH_REDIRECT_URL}?next=reset-password`,
+  });
+  if (error) throw error;
+}
+
+export async function updatePassword(password: string) {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw error;
+}
+
+/** Calls the delete_my_account() RPC; cascades to all of the user's rows. */
+export async function deleteMyAccount() {
+  const { error } = await supabase.rpc("delete_my_account");
+  if (error) throw error;
+  await supabase.auth.signOut({ scope: "local" });
 }
 
 export async function signOut() {
