@@ -2,149 +2,181 @@ import * as SQLite from "expo-sqlite";
 
 // ─── Local SQLite Database ────────────────────────────────────────────────────
 //
-// This is the local cache layer for offline-first operation.
-// It mirrors the Supabase schema but stores only data relevant to the
-// current authenticated user on this device.
+// The device's source of truth (local-first). Tables mirror the Supabase
+// schema (supabase/migrations) plus a `dirty` flag that the sync engine
+// pushes. Dates are ISO-8601 strings; days are YYYY-MM-DD.
 //
-// Sync strategy:
-//   - Reads: prefer local cache, hydrate from Supabase on reconnect
-//   - Writes: write locally first, queue for remote sync
+// Guests: rows are owned by LOCAL_OWNER until sign-in, when adoptGuestData()
+// re-owns them to the auth user so they sync up.
 //
-// TODO: Implement full conflict resolution and sync queue.
-//       For now, only the schema and DB connection are set up.
-//       See /src/features/sync/ (future pass) for the sync queue implementation.
+// Migrations run in order and are tracked with PRAGMA user_version.
+
+export const LOCAL_OWNER = "local";
 
 const DB_NAME = "flow.db";
-const DB_VERSION = 1;
 
-// Open (or create) the database
 export const db = SQLite.openDatabaseSync(DB_NAME);
 
-// ─── Schema Init ──────────────────────────────────────────────────────────────
+const SYNC_COLUMNS = `
+  created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  server_updated_at TEXT,
+  deleted_at        TEXT,
+  dirty             INTEGER NOT NULL DEFAULT 1`;
+
+const MIGRATIONS: string[] = [
+  // v1 -- replaces the unused scaffold tables
+  `
+  DROP TABLE IF EXISTS tasks;
+  DROP TABLE IF EXISTS focus_sessions;
+  DROP TABLE IF EXISTS streaks;
+  DROP TABLE IF EXISTS _meta;
+
+  CREATE TABLE domains (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    color       TEXT,
+    icon        TEXT,
+    is_default  INTEGER NOT NULL DEFAULT 0,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    ${SYNC_COLUMNS}
+  );
+
+  CREATE TABLE projects (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL,
+    domain_id   TEXT,
+    name        TEXT NOT NULL,
+    due_date    TEXT,
+    status      TEXT NOT NULL DEFAULT 'active',
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    ${SYNC_COLUMNS}
+  );
+
+  CREATE TABLE tasks (
+    id                TEXT PRIMARY KEY,
+    user_id           TEXT NOT NULL,
+    domain_id         TEXT,
+    project_id        TEXT,
+    title             TEXT NOT NULL,
+    notes             TEXT,
+    quadrant          TEXT NOT NULL DEFAULT 'Q2',
+    status            TEXT NOT NULL DEFAULT 'active',
+    sort_order        INTEGER NOT NULL DEFAULT 0,
+    due_date          TEXT,
+    planned_for       TEXT,
+    planned_time      TEXT,
+    completed_at      TEXT,
+    encrypted_content TEXT,
+    encryption_iv     TEXT,
+    ${SYNC_COLUMNS}
+  );
+  CREATE INDEX tasks_planned_idx ON tasks (planned_for);
+  CREATE INDEX tasks_completed_idx ON tasks (completed_at);
+
+  CREATE TABLE focus_sessions (
+    id                TEXT PRIMARY KEY,
+    user_id           TEXT NOT NULL,
+    task_id           TEXT,
+    preset_minutes    INTEGER,
+    duration_seconds  INTEGER NOT NULL DEFAULT 0,
+    started_at        TEXT NOT NULL,
+    ended_at          TEXT,
+    interrupted       INTEGER NOT NULL DEFAULT 0,
+    notes             TEXT,
+    ${SYNC_COLUMNS}
+  );
+  CREATE INDEX focus_sessions_started_idx ON focus_sessions (started_at);
+
+  CREATE TABLE health_logs (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL,
+    day         TEXT NOT NULL,
+    metric      TEXT NOT NULL,
+    value       INTEGER NOT NULL DEFAULT 0,
+    ${SYNC_COLUMNS},
+    UNIQUE (user_id, day, metric)
+  );
+
+  CREATE TABLE achievements (
+    id              TEXT PRIMARY KEY,
+    user_id         TEXT NOT NULL,
+    achievement_key TEXT NOT NULL,
+    unlocked_at     TEXT NOT NULL,
+    metadata        TEXT,
+    ${SYNC_COLUMNS},
+    UNIQUE (user_id, achievement_key)
+  );
+
+  -- Per-table pull cursor (max server_updated_at seen)
+  CREATE TABLE sync_state (
+    table_name TEXT PRIMARY KEY,
+    cursor     TEXT
+  );
+
+  -- Small key/value store (settings, onboarding flags)
+  CREATE TABLE kv (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  `,
+];
+
+/** Tables that sync with Supabase, in foreign-key order (parents first). */
+export const SYNCED_TABLES = [
+  "domains",
+  "projects",
+  "tasks",
+  "focus_sessions",
+  "health_logs",
+  "achievements",
+] as const;
+export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
 export async function initializeDatabase(): Promise<void> {
-  await db.execAsync(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
+  await db.execAsync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = OFF;");
+  const row = await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version");
+  let version = row?.user_version ?? 0;
 
-    -- Local tasks cache
-    -- Mirrors supabase public.tasks table
-    CREATE TABLE IF NOT EXISTS tasks (
-      id              TEXT PRIMARY KEY,
-      user_id         TEXT NOT NULL,
-      domain_id       TEXT,
-      title           TEXT NOT NULL,
-      quadrant        TEXT CHECK(quadrant IN ('Q1','Q2','Q3','Q4')),
-      status          TEXT NOT NULL DEFAULT 'active'
-                           CHECK(status IN ('active','completed','archived','deleted')),
-      due_date        TEXT,                      -- ISO8601 string
-      created_at      TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at      TEXT NOT NULL DEFAULT (datetime('now')),
-      encrypted_content TEXT,                   -- AES-encrypted blob (future)
-      synced_at       TEXT,                      -- last successful remote sync
-      is_dirty        INTEGER NOT NULL DEFAULT 1 -- 1 = needs sync to remote
-    );
-
-    -- Local focus sessions cache
-    CREATE TABLE IF NOT EXISTS focus_sessions (
-      id          TEXT PRIMARY KEY,
-      user_id     TEXT NOT NULL,
-      task_id     TEXT REFERENCES tasks(id) ON DELETE SET NULL,
-      duration    INTEGER NOT NULL DEFAULT 0,   -- seconds
-      started_at  TEXT NOT NULL,
-      ended_at    TEXT,
-      synced_at   TEXT,
-      is_dirty    INTEGER NOT NULL DEFAULT 1
-    );
-
-    -- Local streaks cache
-    CREATE TABLE IF NOT EXISTS streaks (
-      id           TEXT PRIMARY KEY,
-      user_id      TEXT NOT NULL,
-      type         TEXT NOT NULL,
-      count        INTEGER NOT NULL DEFAULT 0,
-      last_updated TEXT NOT NULL DEFAULT (date('now')),
-      synced_at    TEXT,
-      is_dirty     INTEGER NOT NULL DEFAULT 1
-    );
-
-    -- Metadata table for DB versioning
-    CREATE TABLE IF NOT EXISTS _meta (
-      key   TEXT PRIMARY KEY,
-      value TEXT NOT NULL
-    );
-
-    INSERT OR IGNORE INTO _meta (key, value) VALUES ('db_version', '${DB_VERSION}');
-  `);
-
-  console.log("[SQLite] Database initialized (v" + DB_VERSION + ")");
+  while (version < MIGRATIONS.length) {
+    const next = version + 1;
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(MIGRATIONS[version]);
+      await db.execAsync(`PRAGMA user_version = ${next}`);
+    });
+    version = next;
+  }
 }
 
-// ─── Basic CRUD Helpers ───────────────────────────────────────────────────────
-// These are intentionally minimal. Full repository pattern will be added
-// per-feature in subsequent passes.
+// ─── Ownership ────────────────────────────────────────────────────────────────
 
-export type TaskRow = {
-  id: string;
-  user_id: string;
-  domain_id?: string | null;
-  title: string;
-  quadrant?: "Q1" | "Q2" | "Q3" | "Q4" | null;
-  status: "active" | "completed" | "archived" | "deleted";
-  due_date?: string | null;
-  created_at: string;
-  updated_at: string;
-  encrypted_content?: string | null;
-  synced_at?: string | null;
-  is_dirty: 0 | 1;
-};
-
-export function getAllTasksForUser(userId: string): TaskRow[] {
-  return db.getAllSync<TaskRow>(
-    `SELECT * FROM tasks WHERE user_id = ? AND status != 'deleted' ORDER BY created_at DESC`,
-    [userId]
-  );
+/** Re-own guest rows to the signed-in user and mark them for upload. */
+export function adoptGuestData(userId: string): void {
+  db.withTransactionSync(() => {
+    for (const table of SYNCED_TABLES) {
+      db.runSync(`UPDATE ${table} SET user_id = ?, dirty = 1 WHERE user_id = ?`, [userId, LOCAL_OWNER]);
+    }
+  });
 }
 
-export function upsertTask(task: Omit<TaskRow, "created_at" | "updated_at">): void {
+/** Wipe all local data (sign-out on a shared device, account deletion). */
+export function clearLocalData(): void {
+  db.withTransactionSync(() => {
+    for (const table of SYNCED_TABLES) db.runSync(`DELETE FROM ${table}`);
+    db.runSync("DELETE FROM sync_state");
+  });
+}
+
+// ─── Key/value ────────────────────────────────────────────────────────────────
+
+export function getKv(key: string): string | null {
+  return db.getFirstSync<{ value: string }>("SELECT value FROM kv WHERE key = ?", [key])?.value ?? null;
+}
+
+export function setKv(key: string, value: string): void {
   db.runSync(
-    `INSERT INTO tasks (id, user_id, domain_id, title, quadrant, status, due_date, encrypted_content, is_dirty)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
-     ON CONFLICT(id) DO UPDATE SET
-       title = excluded.title,
-       quadrant = excluded.quadrant,
-       status = excluded.status,
-       due_date = excluded.due_date,
-       domain_id = excluded.domain_id,
-       encrypted_content = excluded.encrypted_content,
-       updated_at = datetime('now'),
-       is_dirty = 1`,
-    [
-      task.id,
-      task.user_id,
-      task.domain_id ?? null,
-      task.title,
-      task.quadrant ?? null,
-      task.status,
-      task.due_date ?? null,
-      task.encrypted_content ?? null,
-    ]
+    "INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    [key, value]
   );
 }
-
-export function getDirtyTasks(userId: string): TaskRow[] {
-  return db.getAllSync<TaskRow>(
-    `SELECT * FROM tasks WHERE user_id = ? AND is_dirty = 1`,
-    [userId]
-  );
-}
-
-export function markTaskSynced(taskId: string): void {
-  db.runSync(
-    `UPDATE tasks SET is_dirty = 0, synced_at = datetime('now') WHERE id = ?`,
-    [taskId]
-  );
-}
-
-// TODO: Add getDirtyFocusSessions(), markFocusSessionSynced() in the sync-queue pass.
-// TODO: Add getDirtyStreaks(), markStreakSynced() in the sync-queue pass.
