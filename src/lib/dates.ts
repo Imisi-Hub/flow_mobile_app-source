@@ -61,6 +61,12 @@ export function buildWeek(today: Date = new Date()): WeekDay[] {
   });
 }
 
+/** "2026-11-23" -> local midnight Date (Date("YYYY-MM-DD") would be UTC). */
+export function parseDay(key: string): Date {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
 /** "1 Oct", or "3 Jan 2027" when the year differs from `today`. */
 export function formatShortDate(date: Date, today: Date = new Date()): string {
   const base = `${date.getDate()} ${MONTH_SHORT[date.getMonth()]}`;
