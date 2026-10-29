@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Stack } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -20,6 +20,7 @@ import {
 import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { Colors, FontFamily, FontSize } from "@/src/constants/theme";
 import { initializeDatabase } from "@/src/lib/sqlite";
+import { AuthProvider } from "@/src/features/auth/AuthProvider";
 
 // ─── TanStack Query Client ────────────────────────────────────────────────────
 //
@@ -71,15 +72,18 @@ export default function RootLayout() {
     PlusJakartaSans_700Bold,
   });
 
-  // Initialize local SQLite database on first mount
+  // Local SQLite must be migrated before any screen queries it
+  const [dbReady, setDbReady] = useState(false);
   useEffect(() => {
-    initializeDatabase().catch((err) => {
-      console.error("[RootLayout] SQLite init failed:", err);
-    });
+    initializeDatabase()
+      .catch((err) => {
+        console.error("[RootLayout] SQLite init failed:", err);
+      })
+      .finally(() => setDbReady(true));
   }, []);
 
-  // Hold rendering until fonts are ready to prevent font flash
-  if (!fontsLoaded) {
+  // Hold rendering until fonts and the database are ready
+  if (!fontsLoaded || !dbReady) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={Colors.primary} />
@@ -91,26 +95,28 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="index" options={{ headerShown: false }} />
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-            <Stack.Screen
-              name="settings"
-              options={{
-                headerShown: true,
-                title: "Settings",
-                headerStyle: { backgroundColor: Colors.background },
-                headerTintColor: Colors.textPrimary,
-                headerTitleStyle: {
-                  fontFamily: FontFamily.headingSemiBold,
-                  fontSize: FontSize.lg,
-                },
-                headerShadowVisible: false,
-                presentation: "modal",
-              }}
-            />
-          </Stack>
+          <AuthProvider>
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="index" options={{ headerShown: false }} />
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="settings"
+                options={{
+                  headerShown: true,
+                  title: "Settings",
+                  headerStyle: { backgroundColor: Colors.background },
+                  headerTintColor: Colors.textPrimary,
+                  headerTitleStyle: {
+                    fontFamily: FontFamily.headingSemiBold,
+                    fontSize: FontSize.lg,
+                  },
+                  headerShadowVisible: false,
+                  presentation: "modal",
+                }}
+              />
+            </Stack>
+          </AuthProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
