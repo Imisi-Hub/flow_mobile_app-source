@@ -50,7 +50,9 @@ export default function SignInScreen() {
     try {
       setIsLoading(true);
       await signInWithEmail(email.trim(), password);
-      router.replace("/(tabs)/dashboard");
+      // Guest-first: sign-in is opened from inside the app, so return there
+      if (router.canGoBack()) router.back();
+      else router.replace("/(tabs)/dashboard");
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "Sign in failed. Please try again.";
@@ -141,6 +143,8 @@ export default function SignInScreen() {
             id="sign-in-forgot"
             style={styles.forgotRow}
             activeOpacity={0.7}
+            onPress={() => router.push("/(auth)/forgot-password")}
+            accessibilityRole="link"
           >
             <Text style={styles.forgotText}>Forgot password?</Text>
           </TouchableOpacity>
@@ -165,17 +169,40 @@ export default function SignInScreen() {
         <View style={styles.footerRow}>
           <Text style={styles.footerText}>Don&apos;t have an account?  </Text>
           <Link href="/(auth)/sign-up" asChild>
-            <TouchableOpacity id="go-to-sign-up">
+            <TouchableOpacity id="go-to-sign-up" accessibilityRole="link">
               <Text style={styles.footerLink}>Sign up</Text>
             </TouchableOpacity>
           </Link>
         </View>
+        <TouchableOpacity
+          id="sign-in-continue-guest"
+          style={styles.guestRow}
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.replace("/(tabs)/dashboard")
+          }
+          accessibilityRole="button"
+          accessibilityLabel="Continue without an account"
+        >
+          <Text style={styles.guestText}>Continue without an account</Text>
+        </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  guestRow: {
+    alignSelf: "center",
+    minHeight: 44,
+    justifyContent: "center",
+    marginTop: -Spacing.lg,
+  },
+  guestText: {
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    textDecorationLine: "underline",
+  },
   container: {
     flex: 1,
     backgroundColor: Colors.background,

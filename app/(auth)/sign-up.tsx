@@ -112,6 +112,7 @@ const strengthStyles = StyleSheet.create({
 // ---------------------------------------------------------------------------
 
 export default function SignUpScreen() {
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -138,7 +139,7 @@ export default function SignUpScreen() {
 
     try {
       setIsLoading(true);
-      await signUpWithEmail(email.trim(), password);
+      await signUpWithEmail(email.trim(), password, name.trim() || undefined);
       Alert.alert(
         "Check your email",
         "We've sent a confirmation link to " + email.trim() + ". Verify your email to sign in.",
@@ -177,6 +178,24 @@ export default function SignUpScreen() {
           <View style={styles.cardHeading}>
             <Text style={styles.cardTitle}>Create account</Text>
             <Text style={styles.cardSubtitle}>Your productivity sanctuary awaits</Text>
+          </View>
+
+          {/* Name (optional -- fills the profile and avatar initials) */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.fieldLabel}>NAME</Text>
+            <TextInput
+              id="sign-up-name"
+              style={styles.input}
+              value={name}
+              onChangeText={setName}
+              placeholder="What should we call you?"
+              placeholderTextColor={Colors.textTertiary}
+              autoCapitalize="words"
+              autoComplete="name"
+              maxLength={80}
+              returnKeyType="next"
+              accessibilityLabel="Name"
+            />
           </View>
 
           {/* Email */}
