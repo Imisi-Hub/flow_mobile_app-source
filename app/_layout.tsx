@@ -21,6 +21,7 @@ import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { Colors, FontFamily, FontSize } from "@/src/constants/theme";
 import { initializeDatabase } from "@/src/lib/sqlite";
 import { AuthProvider } from "@/src/features/auth/AuthProvider";
+import { SyncProvider } from "@/src/features/sync/SyncProvider";
 
 // ─── TanStack Query Client ────────────────────────────────────────────────────
 //
@@ -96,6 +97,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
+          <SyncProvider>
             <Stack screenOptions={{ headerShown: false }}>
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -116,6 +118,7 @@ export default function RootLayout() {
                 }}
               />
             </Stack>
+          </SyncProvider>
           </AuthProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
