@@ -13,7 +13,8 @@
  * - XP: numeric count
  * - Achievements: typographic milestone markers with progress to unlock
  * - Efficiency: circular progress ring
- * Every number is derived from src/lib/sampleData (same source as Today/Projects).
+ * Every number is derived from the local database via useFlowStats (same
+ * source as Today/Projects/Focus).
  * No cartoon badges, no emoji as primary iconography, no confetti.
  */
 import React from "react";
@@ -22,6 +23,7 @@ import {
   Text,
   StyleSheet,
   ScrollView,
+  TouchableOpacity,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -41,13 +43,11 @@ import { ProgressBar } from "@/src/components/ProgressBar";
 import { SectionHeader } from "@/src/components/SectionHeader";
 import { useTabBarHeight } from "@/src/hooks/useTabBarHeight";
 import { formatShortDate, pluralize } from "@/src/lib/dates";
-import {
-  ARCHETYPE,
-  FOCUS_EFFICIENCY,
-  HEALTH,
-  HISTORY_WEEKS,
-  useSampleStats,
-} from "@/src/lib/sampleData";
+import { useFlowStats } from "@/src/data/queries";
+import { HISTORY_WEEKS } from "@/src/features/insights/stats";
+import { useAuth } from "@/src/features/auth/AuthProvider";
+import { ScreenLoader } from "@/src/components/ScreenLoader";
+import { router } from "expo-router";
 
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -117,8 +117,11 @@ function GardenMetric({
 // ---------------------------------------------------------------------------
 
 export default function InsightsScreen() {
-  const stats = useSampleStats();
+  const stats = useFlowStats();
+  const auth = useAuth();
   const { contentPaddingBottom } = useTabBarHeight();
+  if (!stats) return <ScreenLoader />;
+  const { archetype, focusEfficiency } = stats;
   const heatmapWeekLabels = stats.weekStarts.map((d) => formatShortDate(d, stats.today));
 
   return (
@@ -137,22 +140,30 @@ export default function InsightsScreen() {
         <View style={styles.archetypeCard}>
           <View style={styles.archetypeLeft}>
             <Text style={styles.archetypeOverline}>YOUR ARCHETYPE</Text>
-            <Text style={styles.archetypeName}>{ARCHETYPE.name}</Text>
-            <Text style={styles.archetypeDesc}>{ARCHETYPE.description}</Text>
+            <Text style={styles.archetypeName}>
+              {archetype ? archetype.name : "Still discovering you"}
+            </Text>
+            <Text style={styles.archetypeDesc}>
+              {archetype
+                ? archetype.description
+                : "Finish three focus sessions and Flow will show when you do your best work."}
+            </Text>
           </View>
-          <ProgressRing
-            size={80}
-            strokeWidth={8}
-            progress={ARCHETYPE.fit}
-            trackColor={Colors.textOnDark + "33"}
-            fillColor={Colors.textOnDark}
-            centerLabel={percent(ARCHETYPE.fit)}
-            centerSublabel="fit"
-            centerLabelSize={FontSize.md}
-            labelColor={Colors.textOnDark}
-            sublabelColor={Colors.textOnDark}
-            accessibilityLabel={`Archetype fit ${percent(ARCHETYPE.fit)}`}
-          />
+          {archetype ? (
+            <ProgressRing
+              size={80}
+              strokeWidth={8}
+              progress={archetype.fit}
+              trackColor={Colors.textOnDark + "33"}
+              fillColor={Colors.textOnDark}
+              centerLabel={percent(archetype.fit)}
+              centerSublabel="fit"
+              centerLabelSize={FontSize.md}
+              labelColor={Colors.textOnDark}
+              sublabelColor={Colors.textOnDark}
+              accessibilityLabel={`Archetype fit ${percent(archetype.fit)}`}
+            />
+          ) : null}
         </View>
 
         {/* ── Efficiency ring + stats row (equal-width cards) ── */}
@@ -162,13 +173,17 @@ export default function InsightsScreen() {
             <ProgressRing
               size={96}
               strokeWidth={10}
-              progress={FOCUS_EFFICIENCY}
+              progress={focusEfficiency ?? 0}
               fillColor={Colors.domainPersonal}
               trackColor={Colors.sageMuted}
-              centerLabel={percent(FOCUS_EFFICIENCY)}
-              centerSublabel="this week"
+              centerLabel={focusEfficiency === null ? "—" : percent(focusEfficiency)}
+              centerSublabel={focusEfficiency === null ? "no sessions" : "this week"}
               centerLabelSize={FontSize.lg}
-              accessibilityLabel={`Focus efficiency ${percent(FOCUS_EFFICIENCY)} this week`}
+              accessibilityLabel={
+                focusEfficiency === null
+                  ? "Focus efficiency: no sessions this week"
+                  : `Focus efficiency ${percent(focusEfficiency)} this week`
+              }
             />
           </View>
           <View style={[styles.halfCard, styles.efficiencyStats]}>
@@ -230,16 +245,16 @@ export default function InsightsScreen() {
             <GardenMetric
               icon="water-outline"
               iconColor={Colors.info}
-              value={HEALTH.water.count}
-              goal={HEALTH.water.goal}
+              value={stats.water.count}
+              goal={stats.water.goal}
               unit="glasses"
             />
             <View style={styles.gardenDivider} />
             <GardenMetric
               icon="walk-outline"
               iconColor={Colors.sageDark}
-              value={HEALTH.steps.count}
-              goal={HEALTH.steps.goal}
+              value={stats.steps.count}
+              goal={stats.steps.goal}
               unit="steps"
             />
           </View>
@@ -283,34 +298,42 @@ export default function InsightsScreen() {
           ))}
         </View>
 
-        {/* ── Social leaderboard teaser ── */}
-        <SectionHeader title="Leaderboard" right="Last 7 days · Friends" />
+        {/* ── Leaderboard: your row + invite until friends ship ── */}
+        <SectionHeader title="Leaderboard" right="Last 7 days" />
         <View style={styles.leaderboardCard}>
-          {stats.leaderboard.map((entry, idx) => (
-            <View
-              key={entry.name}
-              style={[
-                styles.leaderRow,
-                idx < stats.leaderboard.length - 1 && styles.leaderRowDivider,
-                entry.isYou && styles.leaderRowYou,
-              ]}
-              accessible
-              accessibilityLabel={`Rank ${entry.rank}, ${entry.name}, ${pluralize(entry.xp, "XP", "XP")}`}
+          <View
+            style={[styles.leaderRow, styles.leaderRowDivider, styles.leaderRowYou]}
+            accessible
+            accessibilityLabel={`You, ${pluralize(stats.xp7d, "XP", "XP")} in the last 7 days`}
+          >
+            <Text style={styles.leaderRank}>1</Text>
+            {auth.status === "signedIn" ? (
+              <InitialsAvatar initials={auth.initials} color={Colors.primaryText} size={34} />
+            ) : (
+              <View style={styles.guestAvatar}>
+                <Ionicons name="person-outline" size={16} color={Colors.primaryText} />
+              </View>
+            )}
+            <Text style={[styles.leaderName, styles.leaderNameYou]}>You</Text>
+            <Text style={styles.leaderXP}>{stats.xp7d.toLocaleString("en-US")} XP</Text>
+          </View>
+          <View style={styles.inviteRow}>
+            <Ionicons name="people-outline" size={20} color={Colors.textSecondary} />
+            <Text style={styles.inviteText}>
+              Friends leaderboards are coming soon.
+              {auth.status === "signedIn" ? "" : " Sign in now so your XP is ready to compare."}
+            </Text>
+          </View>
+          {auth.status !== "signedIn" && (
+            <TouchableOpacity
+              id="insights-sign-in"
+              style={styles.inviteButton}
+              onPress={() => router.push("/(auth)/sign-in")}
+              accessibilityRole="button"
             >
-              <Text style={[styles.leaderRank, entry.rank === 1 && styles.leaderRankFirst]}>
-                {entry.rank}
-              </Text>
-              <InitialsAvatar
-                initials={entry.initials}
-                color={entry.isYou ? Colors.primaryText : Colors.sageDark}
-                size={34}
-              />
-              <Text style={[styles.leaderName, entry.isYou && styles.leaderNameYou]}>
-                {entry.name}
-              </Text>
-              <Text style={styles.leaderXP}>{entry.xp.toLocaleString("en-US")} XP</Text>
-            </View>
-          ))}
+              <Text style={styles.inviteButtonText}>Sign in to sync</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -559,6 +582,42 @@ const styles = StyleSheet.create({
   leaderRowDivider: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: Colors.border,
+  },
+  guestAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primaryText + "1F",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  inviteRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.md,
+  },
+  inviteText: {
+    flex: 1,
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: FontSize.sm,
+    lineHeight: FontSize.sm * 1.5,
+    color: Colors.textSecondary,
+  },
+  inviteButton: {
+    marginHorizontal: Spacing.base,
+    marginBottom: Spacing.base,
+    minHeight: 44,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.primary,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  inviteButtonText: {
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: FontSize.sm,
+    color: Colors.textOnPrimary,
   },
   leaderRowYou: {
     backgroundColor: Colors.primaryMuted,
