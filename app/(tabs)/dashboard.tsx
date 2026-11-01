@@ -11,7 +11,8 @@
  *   (Structured-style), not a dismissible toast.
  * Weekly activity chart at bottom for rhythm awareness.
  *
- * All numbers come from src/lib/sampleData so they match Projects/Insights.
+ * All numbers come from the local database via useFlowStats (src/data), the
+ * same source Projects/Insights/Focus use.
  * No emoji as primary iconography -- Ionicons throughout.
  */
 import React from "react";
@@ -41,15 +42,12 @@ import { StatChip } from "@/src/components/StatChip";
 import { SectionHeader } from "@/src/components/SectionHeader";
 import { useTabBarHeight } from "@/src/hooks/useTabBarHeight";
 import { formatLongDate, greetingFor, pluralize } from "@/src/lib/dates";
-import {
-  HEALTH,
-  Task,
-  USER,
-  USER_INITIALS,
-  sortTasks,
-  toggleTask,
-  useSampleStats,
-} from "@/src/lib/sampleData";
+import { useAuth } from "@/src/features/auth/AuthProvider";
+import { useFlowStats } from "@/src/data/queries";
+import { Task, sortTasks } from "@/src/data/model";
+import { toggleTask } from "@/src/data/actions";
+import { incrementHealth } from "@/src/data/repo";
+import { ScreenLoader } from "@/src/components/ScreenLoader";
 
 // ---------------------------------------------------------------------------
 // Domain section
@@ -87,8 +85,7 @@ function DomainSection({ domain, tasks }: { domain: Domain; tasks: Task[] }) {
 // HydrationPrompt -- first-class scheduled content card (Structured-style)
 // ---------------------------------------------------------------------------
 
-function HydrationPrompt() {
-  const { count, goal } = HEALTH.water;
+function HydrationPrompt({ count, goal }: { count: number; goal: number }) {
   return (
     <View style={styles.hydrationCard}>
       <View style={styles.hydrationIconWrap}>
@@ -103,6 +100,7 @@ function HydrationPrompt() {
       <Pressable
         id="hydration-log"
         style={styles.hydrationAction}
+        onPress={() => incrementHealth("water_glasses", 1)}
         accessibilityRole="button"
         accessibilityLabel="Log a glass of water"
       >
@@ -117,8 +115,11 @@ function HydrationPrompt() {
 // ---------------------------------------------------------------------------
 
 export default function DashboardScreen() {
-  const stats = useSampleStats();
+  const stats = useFlowStats();
+  const auth = useAuth();
   const { contentPaddingBottom } = useTabBarHeight();
+
+  if (!stats) return <ScreenLoader />;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
@@ -141,10 +142,14 @@ export default function DashboardScreen() {
             activeOpacity={0.8}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel={`Settings for ${USER.name}`}
+            accessibilityLabel={`Settings for ${auth.displayName}`}
           >
             <View style={styles.avatarCircle}>
-              <Text style={styles.avatarInitial}>{USER_INITIALS}</Text>
+              {auth.status === "signedIn" ? (
+                <Text style={styles.avatarInitial}>{auth.initials}</Text>
+              ) : (
+                <Ionicons name="person-outline" size={20} color={Colors.textOnPrimary} />
+              )}
             </View>
           </TouchableOpacity>
         </View>
@@ -186,10 +191,20 @@ export default function DashboardScreen() {
         </TouchableOpacity>
 
         {/* ── Hydration prompt (scheduled first-class content) ── */}
-        <HydrationPrompt />
+        <HydrationPrompt count={stats.water.count} goal={stats.water.goal} />
 
         {/* ── Today's tasks by domain ── */}
         <SectionHeader title="Today's focus" />
+
+        {stats.todayTasks.length === 0 && (
+          <View style={styles.emptyCard}>
+            <Ionicons name="sunny-outline" size={28} color={Colors.textTertiary} />
+            <Text style={styles.emptyTitle}>Nothing planned yet</Text>
+            <Text style={styles.emptyBody}>
+              Add a task above to shape your day. Unfinished tasks roll over automatically.
+            </Text>
+          </View>
+        )}
 
         {DOMAINS.map((domain) => {
           const tasks = stats.todayTasks.filter((t) => t.domain === domain);
@@ -385,6 +400,28 @@ const styles = StyleSheet.create({
     borderRadius: Radius.xl,
     overflow: "hidden",
     ...Shadows.xs,
+  },
+
+  // Empty state
+  emptyCard: {
+    alignItems: "center",
+    gap: Spacing.xs,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xl,
+    padding: Spacing.xl,
+    ...Shadows.xs,
+  },
+  emptyTitle: {
+    fontFamily: FontFamily.headingMedium,
+    fontSize: FontSize.base,
+    color: Colors.textPrimary,
+  },
+  emptyBody: {
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: FontSize.sm,
+    lineHeight: FontSize.sm * 1.5,
+    color: Colors.textSecondary,
+    textAlign: "center",
   },
 
   // Chart

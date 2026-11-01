@@ -37,15 +37,11 @@ import { TaskRow, TaskDivider } from "@/src/components/TaskRow";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { SectionHeader } from "@/src/components/SectionHeader";
 import { useTabBarHeight } from "@/src/hooks/useTabBarHeight";
-import { addDays, formatDueDate, pluralize } from "@/src/lib/dates";
-import {
-  PROJECTS,
-  Project,
-  Task,
-  projectProgress,
-  toggleTask,
-  useSampleStats,
-} from "@/src/lib/sampleData";
+import { formatDueDate, parseDay, pluralize } from "@/src/lib/dates";
+import { useFlowStats } from "@/src/data/queries";
+import { Project, Task, projectProgress } from "@/src/data/model";
+import { toggleTask } from "@/src/data/actions";
+import { ScreenLoader } from "@/src/components/ScreenLoader";
 
 type DomainFilter = "all" | Domain;
 
@@ -54,17 +50,14 @@ const FILTERS: { key: DomainFilter; label: string }[] = [
   ...DOMAINS.map((d) => ({ key: d, label: DOMAIN_META[d].label })),
 ];
 
-const PROJECT_NAME = Object.fromEntries(PROJECTS.map((p) => [p.id, p.name]));
-
 // ---------------------------------------------------------------------------
 // ProjectCard
 // ---------------------------------------------------------------------------
 
 function ProjectCard({ project, tasks, today }: { project: Project; tasks: Task[]; today: Date }) {
   const meta = DOMAIN_META[project.domain];
-  const { done, total } = projectProgress(project, tasks);
-  const due =
-    project.dueInDays !== undefined ? formatDueDate(addDays(today, project.dueInDays), today) : null;
+  const { done, total } = projectProgress(project.id, tasks);
+  const due = project.dueDate ? formatDueDate(parseDay(project.dueDate), today) : null;
 
   return (
     <View
@@ -95,7 +88,7 @@ function ProjectCard({ project, tasks, today }: { project: Project; tasks: Task[
           {done}/{total}
         </Text>
       </View>
-      <ProgressBar progress={done / total} color={meta.color} height={5} />
+      <ProgressBar progress={total ? done / total : 0} color={meta.color} height={5} />
     </View>
   );
 }
@@ -107,11 +100,14 @@ function ProjectCard({ project, tasks, today }: { project: Project; tasks: Task[
 export default function ProjectsScreen() {
   const [activeDomain, setActiveDomain] = useState<DomainFilter>("all");
   const [showCompleted, setShowCompleted] = useState(false);
-  const stats = useSampleStats();
+  const stats = useFlowStats();
   const { contentPaddingBottom } = useTabBarHeight();
 
+  if (!stats) return <ScreenLoader />;
+
+  const projectName = Object.fromEntries(stats.projects.map((p) => [p.id, p.name]));
   const inFilter = (domain: Domain) => activeDomain === "all" || domain === activeDomain;
-  const filteredProjects = PROJECTS.filter((p) => inFilter(p.domain));
+  const filteredProjects = stats.projects.filter((p) => p.status === "active" && inFilter(p.domain));
   // Project order, then the shared sort within each project
   const projectTasks = filteredProjects.flatMap((p) =>
     stats.tasks.filter((t) => t.projectId === p.id)
@@ -207,7 +203,7 @@ export default function ProjectsScreen() {
               <TaskRow
                 task={task}
                 onToggle={toggleTask}
-                meta={task.projectId ? PROJECT_NAME[task.projectId] : undefined}
+                meta={task.projectId ? projectName[task.projectId] : undefined}
               />
               {idx < openTasks.length - 1 && <TaskDivider />}
             </React.Fragment>
@@ -246,7 +242,7 @@ export default function ProjectsScreen() {
                     <TaskRow
                       task={task}
                       onToggle={toggleTask}
-                      meta={task.projectId ? PROJECT_NAME[task.projectId] : undefined}
+                      meta={task.projectId ? projectName[task.projectId] : undefined}
                     />
                     {idx < completedTasks.length - 1 && <TaskDivider />}
                   </React.Fragment>

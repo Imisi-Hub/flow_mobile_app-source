@@ -14,12 +14,12 @@ import Animated, {
 } from "react-native-reanimated";
 import { Colors, FontFamily, FontSize, Spacing, Radius, Animation } from "@/src/constants/theme";
 import { DOMAIN_META, QUADRANT_META } from "@/src/constants/taxonomy";
-import type { Task } from "@/src/lib/sampleData";
+import type { Task } from "@/src/data/model";
 import { QuadrantTag } from "./QuadrantTag";
 
 type Props = {
   task: Task;
-  onToggle: (id: string) => void;
+  onToggle: (task: Task) => void;
   /** Secondary text after the tag, e.g. the project name. Defaults to the time. */
   meta?: string;
 };
@@ -40,7 +40,7 @@ export function TaskRow({ task, onToggle, meta }: Props) {
         scale.set(withSpring(1, Animation.spring.press));
       })
     );
-    onToggle(task.id);
+    onToggle(task);
   }
 
   const metaText = meta ?? task.time;
