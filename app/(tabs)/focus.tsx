@@ -10,7 +10,7 @@
  * - Session preset selector: large confident tap targets (Streaks-style)
  * - Ambient toggles (switch-style, visible on/off) and next-task preview
  * - Today's focus total at bottom
- * - Up next + today's total come from src/lib/sampleData (same as Today)
+ * - Up next + today's total come from the local database (same as Today)
  *
  * Motion: Reanimated spring breath on the ring, withTiming for start/pause.
  * No emoji as primary iconography. No decorative animations -- all motion
@@ -51,7 +51,7 @@ import { ProgressRing } from "@/src/components/ProgressRing";
 import { QuadrantTag } from "@/src/components/QuadrantTag";
 import { useTabBarHeight } from "@/src/hooks/useTabBarHeight";
 import { DOMAIN_META } from "@/src/constants/taxonomy";
-import { useSampleStats } from "@/src/lib/sampleData";
+import { useFlowStats } from "@/src/data/queries";
 
 // ---------------------------------------------------------------------------
 // Types + data
@@ -141,7 +141,9 @@ export default function FocusScreen() {
   const [doNotDisturb, setDoNotDisturb] = useState(false);
 
   const { contentPaddingBottom } = useTabBarHeight();
-  const { upNext, focusMinutesToday } = useSampleStats();
+  const stats = useFlowStats();
+  const upNext = stats?.upNext ?? null;
+  const focusMinutesToday = stats?.focusMinutesToday ?? 0;
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Reanimated ring breath
