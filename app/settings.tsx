@@ -33,8 +33,13 @@ import {
   Shadows,
   TextStyles,
 } from "@/src/constants/theme";
-import { signOut } from "@/src/lib/supabase";
-import { USER, USER_INITIALS, useSampleStats } from "@/src/lib/sampleData";
+import { deleteMyAccount, signOut } from "@/src/lib/supabase";
+import { useFlowStats } from "@/src/data/queries";
+import { hasAnyTasks, loadDemoData } from "@/src/data/demoSeed";
+import { useAuth } from "@/src/features/auth/AuthProvider";
+import { useSync } from "@/src/features/sync/SyncProvider";
+import { countDirty } from "@/src/features/sync/engine";
+import { pluralize } from "@/src/lib/dates";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -133,28 +138,91 @@ function SettingsRowItem({ row }: { row: SettingsRow }) {
 // ---------------------------------------------------------------------------
 
 export default function SettingsScreen() {
-  const stats = useSampleStats();
+  const stats = useFlowStats();
+  const auth = useAuth();
+  const signedIn = auth.status === "signedIn";
+  const sync = useSync();
   const [notifications, setNotifications] = useState(true);
   const [dailySpark, setDailySpark] = useState(true);
   const [biometrics, setBiometrics] = useState(false);
 
+  async function doSignOut() {
+    try {
+      // Guest-first: signing out keeps you in the app, local-only
+      await signOut();
+    } catch {
+      Alert.alert("Error", "Failed to sign out. Please try again.");
+    }
+  }
+
   async function handleSignOut() {
+    // Upload anything pending first -- local data is cleared on sign-out
+    try {
+      await sync.sync();
+    } catch {
+      // handled below via pending count
+    }
+    if (countDirty() > 0) {
+      Alert.alert(
+        "Unsynced changes",
+        "Some changes haven't reached the cloud yet and will be removed from this device if you sign out now.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Sign out anyway", style: "destructive", onPress: doSignOut },
+        ]
+      );
+      return;
+    }
     Alert.alert("Sign Out", "Are you sure you want to sign out?", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Sign Out",
         style: "destructive",
-        onPress: async () => {
-          try {
-            await signOut();
-            router.replace("/(auth)/sign-in");
-          } catch {
-            Alert.alert("Error", "Failed to sign out. Please try again.");
-          }
-        },
+        onPress: doSignOut,
       },
     ]);
   }
+
+  function handleDeleteAccount() {
+    Alert.alert(
+      "Delete account?",
+      "This permanently deletes your account and everything synced to it. This can't be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deleteMyAccount();
+              Alert.alert("Account deleted", "Your account and synced data are gone.");
+            } catch (err: unknown) {
+              Alert.alert("Couldn't delete account", err instanceof Error ? err.message : "Please try again.");
+            }
+          },
+        },
+      ]
+    );
+  }
+
+  const guestAccountRows: SettingsRow[] = [
+    {
+      id: "sign-in",
+      icon: "cloud-upload-outline",
+      label: "Sign in to sync",
+      sublabel: "Back up and use Flow on other devices",
+      color: Colors.primary,
+      trailing: "chevron",
+      onPress: () => router.push("/(auth)/sign-in"),
+    },
+    {
+      id: "sign-up",
+      icon: "person-add-outline",
+      label: "Create an account",
+      trailing: "chevron",
+      onPress: () => router.push("/(auth)/sign-up"),
+    },
+  ];
 
   const sections: { title: string; rows: SettingsRow[] }[] = [
     {
@@ -239,13 +307,28 @@ export default function SettingsScreen() {
           icon: "key-outline",
           label: "Change password",
           trailing: "chevron",
-          onPress: () => {},
+          onPress: () => router.push("/(auth)/reset-password"),
         },
       ],
     },
     {
       title: "Data",
       rows: [
+        {
+          id: "demo-data",
+          icon: "sparkles-outline",
+          label: "Load demo data",
+          sublabel: "Fill an empty app with a sample month",
+          trailing: "chevron",
+          onPress: () => {
+            if (hasAnyTasks()) {
+              Alert.alert("Already has data", "Demo data can only be loaded into an empty app.");
+              return;
+            }
+            loadDemoData();
+            Alert.alert("Demo data loaded", "Explore Today, Projects and Insights.");
+          },
+        },
         {
           id: "export",
           icon: "download-outline",
@@ -274,11 +357,22 @@ export default function SettingsScreen() {
           sublabel: "Permanently delete all your data",
           destructive: true,
           trailing: "chevron",
-          onPress: () => {},
+          onPress: handleDeleteAccount,
         },
       ],
     },
   ];
+
+  // Guests get sign-in rows instead of account management + danger zone
+  const visibleSections = signedIn
+    ? sections
+    : sections
+        .filter((sec) => sec.title !== "Danger Zone")
+        .map((sec) =>
+          sec.title === "Account"
+            ? { ...sec, rows: guestAccountRows }
+            : { ...sec, rows: sec.rows.filter((r) => r.id !== "change-password") }
+        );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
@@ -291,18 +385,37 @@ export default function SettingsScreen() {
           {/* Initials avatar */}
           <View style={styles.profileAvatarWrap}>
             <View style={styles.profileAvatar}>
-              <Text style={styles.profileAvatarInitials}>{USER_INITIALS}</Text>
+              {signedIn ? (
+                <Text style={styles.profileAvatarInitials}>{auth.initials}</Text>
+              ) : (
+                <Ionicons name="person-outline" size={24} color={Colors.textOnPrimary} />
+              )}
             </View>
           </View>
           <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>{USER.name}</Text>
-            <Text style={styles.profileEmail}>{USER.email}</Text>
+            <Text style={styles.profileName}>{auth.displayName}</Text>
+            <Text style={styles.profileEmail}>
+              {signedIn ? auth.user?.email : "Not signed in · data stays on this device"}
+            </Text>
+            {signedIn ? (
+              <Text style={styles.profileEmail}>
+                {sync.state === "syncing"
+                  ? "Syncing…"
+                  : sync.state === "offline"
+                  ? `Offline · ${pluralize(sync.pending, "change")} waiting`
+                  : sync.state === "error"
+                  ? "Sync failed · will retry"
+                  : sync.pending > 0
+                  ? `${pluralize(sync.pending, "change")} waiting`
+                  : "All changes synced"}
+              </Text>
+            ) : null}
             <View style={styles.profileXpRow}>
               <Ionicons name="star" size={12} color={Colors.warning} />
-              <Text style={styles.profileXp}>{stats.xpTotal.toLocaleString("en-US")} XP</Text>
+              <Text style={styles.profileXp}>{(stats?.xpTotal ?? 0).toLocaleString("en-US")} XP</Text>
               <View style={styles.profileXpDivider} />
               <Ionicons name="flame" size={12} color={Colors.primary} />
-              <Text style={styles.profileStreak}>{stats.streak}-day streak</Text>
+              <Text style={styles.profileStreak}>{stats?.streak ?? 0}-day streak</Text>
             </View>
           </View>
           <TouchableOpacity
@@ -316,7 +429,7 @@ export default function SettingsScreen() {
         </View>
 
         {/* ── Sections ── */}
-        {sections.map((section) => (
+        {visibleSections.map((section) => (
           <SettingsSection
             key={section.title}
             title={section.title}
