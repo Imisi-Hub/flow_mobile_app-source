@@ -49,6 +49,8 @@ import { toggleTask } from "@/src/data/actions";
 import { incrementHealth } from "@/src/data/repo";
 import { ScreenLoader } from "@/src/components/ScreenLoader";
 
+const editTask = (task: Task) => router.push({ pathname: "/task-editor", params: { id: task.id } });
+
 // ---------------------------------------------------------------------------
 // Domain section
 // ---------------------------------------------------------------------------
@@ -72,7 +74,7 @@ function DomainSection({ domain, tasks }: { domain: Domain; tasks: Task[] }) {
       <View style={styles.domainCard}>
         {sortTasks(tasks).map((task, idx) => (
           <React.Fragment key={task.id}>
-            <TaskRow task={task} onToggle={toggleTask} />
+            <TaskRow task={task} onToggle={toggleTask} onEdit={editTask} />
             {idx < tasks.length - 1 && <TaskDivider />}
           </React.Fragment>
         ))}
@@ -180,6 +182,7 @@ export default function DashboardScreen() {
         <TouchableOpacity
           id="dashboard-quick-add"
           style={styles.quickAdd}
+          onPress={() => router.push({ pathname: "/task-editor", params: { day: "today" } })}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel="Add a task to today"

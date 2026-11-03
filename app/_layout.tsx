@@ -59,6 +59,19 @@ onlineManager.setEventListener((setOnline) => {
   });
 });
 
+// Shared header for modal screens (Settings, Task, Project)
+const modalOptions = {
+  headerShown: true,
+  headerStyle: { backgroundColor: Colors.background },
+  headerTintColor: Colors.textPrimary,
+  headerTitleStyle: {
+    fontFamily: FontFamily.headingSemiBold,
+    fontSize: FontSize.lg,
+  },
+  headerShadowVisible: false,
+  presentation: "modal",
+} as const;
+
 // ─── Root Layout ──────────────────────────────────────────────────────────────
 
 export default function RootLayout() {
@@ -102,21 +115,8 @@ export default function RootLayout() {
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-              <Stack.Screen
-                name="settings"
-                options={{
-                  headerShown: true,
-                  title: "Settings",
-                  headerStyle: { backgroundColor: Colors.background },
-                  headerTintColor: Colors.textPrimary,
-                  headerTitleStyle: {
-                    fontFamily: FontFamily.headingSemiBold,
-                    fontSize: FontSize.lg,
-                  },
-                  headerShadowVisible: false,
-                  presentation: "modal",
-                }}
-              />
+              <Stack.Screen name="settings" options={{ ...modalOptions, title: "Settings" }} />
+              <Stack.Screen name="task-editor" options={{ ...modalOptions, title: "Task" }} />
             </Stack>
           </SyncProvider>
           </AuthProvider>

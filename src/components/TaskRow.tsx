@@ -22,11 +22,13 @@ type Props = {
   onToggle: (task: Task) => void;
   /** Secondary text after the tag, e.g. the project name. Defaults to the time. */
   meta?: string;
+  /** Long-press handler (opens the editor). */
+  onEdit?: (task: Task) => void;
 };
 
 export const CHECKBOX_SIZE = 24;
 
-export function TaskRow({ task, onToggle, meta }: Props) {
+export function TaskRow({ task, onToggle, meta, onEdit }: Props) {
   const domain = DOMAIN_META[task.domain];
   const scale = useSharedValue(1);
 
@@ -50,7 +52,14 @@ export function TaskRow({ task, onToggle, meta }: Props) {
       id={`task-toggle-${task.id}`}
       style={styles.row}
       onPress={handlePress}
+      onLongPress={onEdit ? () => onEdit(task) : undefined}
+      delayLongPress={350}
       android_ripple={{ color: Colors.borderLight }}
+      accessibilityHint={onEdit ? "Double tap to toggle done. Use the edit action to change it." : undefined}
+      accessibilityActions={onEdit ? [{ name: "edit", label: "Edit task" }] : undefined}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === "edit") onEdit?.(task);
+      }}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: task.done }}
       accessibilityLabel={[
