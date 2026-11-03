@@ -21,6 +21,7 @@ import {
   Pressable,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Colors,
@@ -45,6 +46,8 @@ import { ScreenLoader } from "@/src/components/ScreenLoader";
 
 type DomainFilter = "all" | Domain;
 
+const editTask = (task: Task) => router.push({ pathname: "/task-editor", params: { id: task.id } });
+
 const FILTERS: { key: DomainFilter; label: string }[] = [
   { key: "all", label: "All" },
   ...DOMAINS.map((d) => ({ key: d, label: DOMAIN_META[d].label })),
@@ -60,9 +63,12 @@ function ProjectCard({ project, tasks, today }: { project: Project; tasks: Task[
   const due = project.dueDate ? formatDueDate(parseDay(project.dueDate), today) : null;
 
   return (
-    <View
+    <Pressable
       style={styles.projectCard}
-      accessible
+      onPress={() => router.push({ pathname: "/project-editor", params: { id: project.id } })}
+      android_ripple={{ color: Colors.borderLight }}
+      accessibilityRole="button"
+      accessibilityHint="Opens the project editor"
       accessibilityLabel={`${project.name}, ${meta.label}${due ? `, ${due.label}` : ""}, ${done} of ${total} tasks done`}
     >
       <View style={styles.projectCardTop}>
@@ -89,7 +95,7 @@ function ProjectCard({ project, tasks, today }: { project: Project; tasks: Task[
         </Text>
       </View>
       <ProgressBar progress={total ? done / total : 0} color={meta.color} height={5} />
-    </View>
+    </Pressable>
   );
 }
 
@@ -127,6 +133,7 @@ export default function ProjectsScreen() {
           <TouchableOpacity
             id="projects-add"
             style={styles.addButton}
+            onPress={() => router.push("/project-editor")}
             activeOpacity={0.8}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
@@ -203,6 +210,7 @@ export default function ProjectsScreen() {
               <TaskRow
                 task={task}
                 onToggle={toggleTask}
+                onEdit={editTask}
                 meta={task.projectId ? projectName[task.projectId] : undefined}
               />
               {idx < openTasks.length - 1 && <TaskDivider />}
@@ -242,6 +250,7 @@ export default function ProjectsScreen() {
                     <TaskRow
                       task={task}
                       onToggle={toggleTask}
+                onEdit={editTask}
                       meta={task.projectId ? projectName[task.projectId] : undefined}
                     />
                     {idx < completedTasks.length - 1 && <TaskDivider />}
