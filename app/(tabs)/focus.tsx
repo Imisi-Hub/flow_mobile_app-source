@@ -16,15 +16,8 @@
  * No emoji as primary iconography. No decorative animations -- all motion
  * serves the interaction or communicates session state.
  */
-import React, { useState, useEffect, useRef } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Pressable,
-  Platform,
- ScrollView } from "react-native";
+import React, { useState, useEffect } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, {
@@ -32,11 +25,8 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
   withRepeat,
-  withTiming,
   withSequence,
   cancelAnimation,
-  Easing,
-  interpolate,
 } from "react-native-reanimated";
 import {
   Colors,
@@ -52,6 +42,8 @@ import { QuadrantTag } from "@/src/components/QuadrantTag";
 import { useTabBarHeight } from "@/src/hooks/useTabBarHeight";
 import { DOMAIN_META } from "@/src/constants/taxonomy";
 import { useFlowStats } from "@/src/data/queries";
+import { useFocusTimer } from "@/src/features/focus/useFocusTimer";
+import { getKv, setKv } from "@/src/lib/sqlite";
 
 // ---------------------------------------------------------------------------
 // Types + data
@@ -134,88 +126,69 @@ function AmbientToggle({
 // ---------------------------------------------------------------------------
 
 export default function FocusScreen() {
-  const [selectedPreset, setSelectedPreset] = useState<Preset>(PRESETS[0]);
-  const [isRunning, setIsRunning] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(PRESETS[0].minutes * 60);
-  const [ambientSound, setAmbientSound] = useState(false);
-  const [doNotDisturb, setDoNotDisturb] = useState(false);
+  // Quiet alerts: the session-end notification arrives without sound
+  const [silentAlerts, setSilentAlerts] = useState(() => getKv("focus.silent") === "1");
+  const timer = useFocusTimer(PRESETS[0].minutes, { silent: silentAlerts });
+  const isRunning = timer.phase === "running";
+  const { secondsLeft, progress, sessionStarted } = timer;
+  const selectedPreset = PRESETS.find((p) => p.minutes === timer.presetMinutes) ?? PRESETS[0];
 
   const { contentPaddingBottom } = useTabBarHeight();
   const stats = useFlowStats();
   const upNext = stats?.upNext ?? null;
   const focusMinutesToday = stats?.focusMinutesToday ?? 0;
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Reanimated ring breath
   const ringScale = useSharedValue(1);
-  const ringOpacity = useSharedValue(1);
   const startButtonScale = useSharedValue(1);
-
-  const totalSeconds = selectedPreset.minutes * 60;
-  const progress = 1 - secondsLeft / totalSeconds;
 
   // Start/stop breath animation
   useEffect(() => {
     if (isRunning) {
-      ringScale.value = withRepeat(
-        withSequence(
-          withSpring(1.03, Animation.spring.breath),
-          withSpring(1.0, Animation.spring.breath)
-        ),
-        -1,
-        true
+      ringScale.set(
+        withRepeat(
+          withSequence(
+            withSpring(1.03, Animation.spring.breath),
+            withSpring(1.0, Animation.spring.breath)
+          ),
+          -1,
+          true
+        )
       );
     } else {
       cancelAnimation(ringScale);
-      ringScale.value = withSpring(1, Animation.spring.gentle);
+      ringScale.set(withSpring(1, Animation.spring.gentle));
     }
-  }, [isRunning]);
-
-  // Countdown
-  useEffect(() => {
-    if (isRunning) {
-      intervalRef.current = setInterval(() => {
-        setSecondsLeft((s) => {
-          if (s <= 1) {
-            setIsRunning(false);
-            return 0;
-          }
-          return s - 1;
-        });
-      }, 1000);
-    } else {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [isRunning]);
+  }, [isRunning, ringScale]);
 
   function handlePresetSelect(preset: Preset) {
-    if (isRunning) return;
-    setSelectedPreset(preset);
-    setSecondsLeft(preset.minutes * 60);
+    timer.setPreset(preset.minutes);
   }
 
   function handleStartPause() {
-    startButtonScale.value = withSpring(0.92, Animation.spring.press, () => {
-      startButtonScale.value = withSpring(1, Animation.spring.press);
-    });
-    setIsRunning((r) => !r);
+    startButtonScale.set(
+      withSpring(0.92, Animation.spring.press, () => {
+        startButtonScale.set(withSpring(1, Animation.spring.press));
+      })
+    );
+    if (isRunning) timer.pause();
+    else timer.start(upNext?.id ?? null);
   }
 
   function handleReset() {
-    setIsRunning(false);
-    setSecondsLeft(selectedPreset.minutes * 60);
+    timer.reset();
   }
 
-  // Skip ends the current session early
   function handleSkip() {
-    setIsRunning(false);
-    setSecondsLeft(0);
+    timer.skip();
   }
 
-  const sessionStarted = isRunning || (secondsLeft > 0 && secondsLeft < totalSeconds);
+  function toggleSilent() {
+    setSilentAlerts((v) => {
+      setKv("focus.silent", v ? "0" : "1");
+      return !v;
+    });
+  }
 
   const ringStyle = useAnimatedStyle(() => ({
     transform: [{ scale: ringScale.value }],
@@ -261,7 +234,13 @@ export default function FocusScreen() {
             <View style={styles.timerFace}>
               <Text style={styles.timerDisplay}>{formatTime(secondsLeft)}</Text>
               <Text style={styles.timerPhase}>
-                {isRunning ? "Deep work" : secondsLeft === 0 ? "Session complete" : "Ready to begin"}
+                {isRunning
+                  ? "Deep work"
+                  : timer.phase === "paused"
+                  ? "Paused"
+                  : timer.phase === "complete"
+                  ? "Session complete"
+                  : "Ready to begin"}
               </Text>
             </View>
           </Animated.View>
@@ -328,9 +307,9 @@ export default function FocusScreen() {
                 style={[styles.presetCard, active && styles.presetCardActive]}
                 onPress={() => handlePresetSelect(preset)}
                 activeOpacity={0.8}
-                disabled={isRunning}
+                disabled={sessionStarted}
                 accessibilityRole="radio"
-                accessibilityState={{ checked: active, disabled: isRunning }}
+                accessibilityState={{ checked: active, disabled: sessionStarted }}
                 accessibilityLabel={`${preset.label}, ${preset.description}`}
               >
                 <Text style={[styles.presetLabel, active && styles.presetLabelActive]}>
@@ -347,18 +326,11 @@ export default function FocusScreen() {
         {/* ── Ambient toggles ── */}
         <View style={styles.ambientRow}>
           <AmbientToggle
-            id="focus-ambient-sound"
-            icon="musical-notes-outline"
-            label="Ambient sound"
-            active={ambientSound}
-            onPress={() => setAmbientSound((v) => !v)}
-          />
-          <AmbientToggle
-            id="focus-dnd"
-            icon="moon-outline"
-            label="Do not disturb"
-            active={doNotDisturb}
-            onPress={() => setDoNotDisturb((v) => !v)}
+            id="focus-silent-alerts"
+            icon="notifications-off-outline"
+            label="Silent end alert"
+            active={silentAlerts}
+            onPress={toggleSilent}
           />
         </View>
 
