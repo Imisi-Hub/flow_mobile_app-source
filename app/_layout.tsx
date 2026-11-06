@@ -118,6 +118,7 @@ export default function RootLayout() {
               <Stack.Screen name="settings" options={{ ...modalOptions, title: "Settings" }} />
               <Stack.Screen name="task-editor" options={{ ...modalOptions, title: "Task" }} />
               <Stack.Screen name="project-editor" options={{ ...modalOptions, title: "Project" }} />
+              <Stack.Screen name="profile" options={{ ...modalOptions, title: "Profile" }} />
             </Stack>
           </SyncProvider>
           </AuthProvider>
