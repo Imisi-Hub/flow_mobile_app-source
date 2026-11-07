@@ -22,6 +22,7 @@ import { Colors, FontFamily, FontSize } from "@/src/constants/theme";
 import { initializeDatabase } from "@/src/lib/sqlite";
 import { AuthProvider } from "@/src/features/auth/AuthProvider";
 import { SyncProvider } from "@/src/features/sync/SyncProvider";
+import { AppLock } from "@/src/features/security/AppLock";
 
 // ─── TanStack Query Client ────────────────────────────────────────────────────
 //
@@ -107,6 +108,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
+      <AppLock>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
@@ -124,6 +126,7 @@ export default function RootLayout() {
           </AuthProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
+      </AppLock>
     </GestureHandlerRootView>
   );
 }
