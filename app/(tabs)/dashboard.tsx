@@ -48,6 +48,7 @@ import { Task, sortTasks } from "@/src/data/model";
 import { toggleTask } from "@/src/data/actions";
 import { incrementHealth } from "@/src/data/repo";
 import { ScreenLoader } from "@/src/components/ScreenLoader";
+import { DailySparkCard } from "@/src/features/daily-spark/DailySparkCard";
 
 const editTask = (task: Task) => router.push({ pathname: "/task-editor", params: { id: task.id } });
 
@@ -192,6 +193,9 @@ export default function DashboardScreen() {
           </View>
           <Text style={styles.quickAddText}>Add a task to today</Text>
         </TouchableOpacity>
+
+        {/* ── Daily Spark (mornings, when enabled) ── */}
+        <DailySparkCard today={stats.today} />
 
         {/* ── Hydration prompt (scheduled first-class content) ── */}
         <HydrationPrompt count={stats.water.count} goal={stats.water.goal} />
