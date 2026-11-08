@@ -43,6 +43,7 @@ import { useTabBarHeight } from "@/src/hooks/useTabBarHeight";
 import { DOMAIN_META } from "@/src/constants/taxonomy";
 import { useFlowStats } from "@/src/data/queries";
 import { useFocusTimer } from "@/src/features/focus/useFocusTimer";
+import { preferences } from "@/src/features/settings/preferences";
 import { getKv, setKv } from "@/src/lib/sqlite";
 
 // ---------------------------------------------------------------------------
@@ -128,7 +129,7 @@ function AmbientToggle({
 export default function FocusScreen() {
   // Quiet alerts: the session-end notification arrives without sound
   const [silentAlerts, setSilentAlerts] = useState(() => getKv("focus.silent") === "1");
-  const timer = useFocusTimer(PRESETS[0].minutes, { silent: silentAlerts });
+  const timer = useFocusTimer(preferences.sessionMinutes(), { silent: silentAlerts });
   const isRunning = timer.phase === "running";
   const { secondsLeft, progress, sessionStarted } = timer;
   const selectedPreset = PRESETS.find((p) => p.minutes === timer.presetMinutes) ?? PRESETS[0];

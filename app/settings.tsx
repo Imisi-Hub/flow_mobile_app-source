@@ -36,6 +36,9 @@ import {
 import { deleteMyAccount, signOut } from "@/src/lib/supabase";
 import { useFlowStats } from "@/src/data/queries";
 import { hasAnyTasks, loadDemoData } from "@/src/data/demoSeed";
+import { shareExport } from "@/src/data/export";
+import { preferences, REMINDER_TIMES, SESSION_LENGTHS } from "@/src/features/settings/preferences";
+import { authenticate, canUseBiometrics } from "@/src/features/security/AppLock";
 import { useAuth } from "@/src/features/auth/AuthProvider";
 import { useSync } from "@/src/features/sync/SyncProvider";
 import { countDirty } from "@/src/features/sync/engine";
@@ -142,9 +145,53 @@ export default function SettingsScreen() {
   const auth = useAuth();
   const signedIn = auth.status === "signedIn";
   const sync = useSync();
-  const [notifications, setNotifications] = useState(true);
-  const [dailySpark, setDailySpark] = useState(true);
-  const [biometrics, setBiometrics] = useState(false);
+  const [focusReminder, setFocusReminder] = useState(preferences.focusReminder);
+  const [dailySpark, setDailySpark] = useState(preferences.dailySpark);
+  const [biometrics, setBiometrics] = useState(preferences.biometricLock);
+  const [sessionMinutes, setSessionMinutes] = useState(preferences.sessionMinutes);
+
+  const permissionDenied = () =>
+    Alert.alert(
+      "Notifications are off",
+      "Allow notifications for Flow in your phone's settings to get reminders."
+    );
+
+  async function toggleFocusReminder(on: boolean) {
+    if (await preferences.setFocusReminder(on)) setFocusReminder(on);
+    else permissionDenied();
+  }
+
+  async function toggleDailySpark(on: boolean) {
+    if (await preferences.setDailySpark(on)) setDailySpark(on);
+    else permissionDenied();
+  }
+
+  async function toggleBiometrics(on: boolean) {
+    if (on) {
+      if (!(await canUseBiometrics())) {
+        Alert.alert("Not available", "Set up a fingerprint or face unlock on this device first.");
+        return;
+      }
+      // Confirm it works before relying on it
+      if (!(await authenticate("Confirm to turn on the lock"))) return;
+    }
+    preferences.setBiometricLock(on);
+    setBiometrics(on);
+  }
+
+  function chooseSessionLength() {
+    Alert.alert(
+      "Default session length",
+      "Used when you open Focus with no session running.",
+      SESSION_LENGTHS.map((m) => ({
+        text: `${m} min`,
+        onPress: () => {
+          preferences.setSessionMinutes(m);
+          setSessionMinutes(m);
+        },
+      }))
+    );
+  }
 
   async function doSignOut() {
     try {
@@ -232,17 +279,9 @@ export default function SettingsScreen() {
           id: "profile",
           icon: "person-circle-outline",
           label: "Profile",
-          sublabel: "Name, avatar, email",
+          sublabel: "Your name",
           trailing: "chevron",
-          onPress: () => {},
-        },
-        {
-          id: "domains",
-          icon: "layers-outline",
-          label: "Domains",
-          sublabel: "Work, Personal, Family",
-          trailing: "chevron",
-          onPress: () => {},
+          onPress: () => router.push("/profile"),
         },
       ],
     },
@@ -254,16 +293,8 @@ export default function SettingsScreen() {
           icon: "timer-outline",
           label: "Default session length",
           trailing: "value",
-          valueText: "25 min",
-          onPress: () => {},
-        },
-        {
-          id: "break-reminder",
-          icon: "cafe-outline",
-          label: "Break reminders",
-          trailing: "value",
-          valueText: "Every 2 sessions",
-          onPress: () => {},
+          valueText: `${sessionMinutes} min`,
+          onPress: chooseSessionLength,
         },
       ],
     },
@@ -273,20 +304,20 @@ export default function SettingsScreen() {
         {
           id: "notifications",
           icon: "notifications-outline",
-          label: "Focus reminders",
-          sublabel: "Nudges and streak alerts",
+          label: "Focus reminder",
+          sublabel: `Every day at ${REMINDER_TIMES.focus}`,
           trailing: "switch",
-          switchValue: notifications,
-          onSwitchChange: setNotifications,
+          switchValue: focusReminder,
+          onSwitchChange: toggleFocusReminder,
         },
         {
           id: "daily-spark",
           icon: "sunny-outline",
           label: "Daily Spark",
-          sublabel: "Morning intention prompt",
+          sublabel: `Morning intention prompt at ${REMINDER_TIMES.dailySpark}`,
           trailing: "switch",
           switchValue: dailySpark,
-          onSwitchChange: setDailySpark,
+          onSwitchChange: toggleDailySpark,
         },
       ],
     },
@@ -297,10 +328,10 @@ export default function SettingsScreen() {
           id: "biometrics",
           icon: "finger-print-outline",
           label: "Biometric lock",
-          sublabel: "Face ID or Touch ID",
+          sublabel: "Fingerprint, face or device PIN",
           trailing: "switch",
           switchValue: biometrics,
-          onSwitchChange: setBiometrics,
+          onSwitchChange: toggleBiometrics,
         },
         {
           id: "change-password",
@@ -335,7 +366,9 @@ export default function SettingsScreen() {
           label: "Export my data",
           sublabel: "Download all tasks and sessions",
           trailing: "chevron",
-          onPress: () => {},
+          onPress: () => {
+            shareExport().catch(() => Alert.alert("Export failed", "Please try again."));
+          },
         },
       ],
     },
