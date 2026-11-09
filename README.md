@@ -5,7 +5,7 @@
   </a>
   <h1>FLOW</h1>
   <p><strong>Your Tactile Sanctuary for Deep Work</strong></p>
-  <p>A state-of-the-art, cross-platform mobile productivity application built with React Native & Expo. Designed with warm organic aesthetics, zero-knowledge hardware encryption, offline-first SQLite synchronization, and domain-partitioned priority tracking.</p>
+  <p>A state-of-the-art, cross-platform mobile productivity application built with React Native & Expo. Designed with warm organic aesthetics, offline-first SQLite storage with Supabase sync, and domain-partitioned priority tracking.</p>
 
   <p>
     <a href="https://expo.dev"><img src="https://img.shields.io/badge/Expo-SDK%2057-000000.svg?style=for-the-badge&logo=expo&logoColor=white" alt="Expo SDK 57" /></a>
@@ -39,22 +39,30 @@ Modern productivity applications are often cold, demanding, and cluttered with h
 Flow combines cognitive science with modern mobile engineering:
 * **Domain Isolation**: Separate your mental load across *Work*, *Personal*, and *Family* spheres.
 * **Eisenhower Prioritization**: Distill chaos into clear, actionable Q1–Q4 quadrants.
-* **Offline Sovereignty**: Seamless operation without network connectivity backed by local SQLite WAL transactions and TanStack Query persistence.
-* **Hardware Security**: AES-256-GCM encryption with device-level keys secured in iOS SecureStore & Android KeyStore, protected by Face ID & Touch ID biometrics.
+* **Offline Sovereignty**: Works fully offline — and without an account — on a local SQLite database; sign in to sync across devices.
+* **Privacy by Default**: Row Level Security on every table, optional biometric app lock, and data export or account deletion from Settings.
 
 ---
 
 ## ✨ Key Features
 
-| Feature | Description | Engine / Stack |
-| :--- | :--- | :--- |
-| **Eisenhower Priority Matrix** | Four-quadrant task classification (Q1 Do Now, Q2 Schedule, Q3 Delegate, Q4 Eliminate) with custom drag reordering and domain filtering. | `react-native-gesture-handler`, `reanimated` |
-| **Focus Session Engine** | Deep work Pomodoro timer supporting custom focus durations, distraction logging, ambient focus timers, and automatic streak updates. | `react-native-reanimated` v4 |
-| **Zero-Knowledge Vault** | Client-side encrypted notes and task attachments. Keys are generated on-device and never transmitted to remote servers. | `expo-crypto`, `expo-secure-store`, `expo-local-authentication` |
-| **Offline-First Synchronization** | Immediate local read/write access via SQLite WAL mode, dirty-flag transaction queues, and network state detection. | `expo-sqlite`, `TanStack Query v5`, `@react-native-community/netinfo` |
-| **Habit & Streak Tracker** | Multi-vector consistency tracking across four daily dimensions: Focus sessions, Tasks completed, Health syncing, and App engagement. | `Supabase Postgres`, `PL/pgSQL Triggers` |
-| **Health Garden (Roadmap)** | Native HealthKit & Google Fit sync for holistic mindfulness, energy tracking, and physical recovery correlation. | `react-native-health` (planned) |
-| **Daily Spark** | Morning focus ritual & micro-momentum prompts designed to minimize decision fatigue at the start of each day. | Custom design system components |
+| Feature | Status | Description | Engine / Stack |
+| :--- | :---: | :--- | :--- |
+| **Today** | ✅ | Tasks planned for today, grouped by domain (Work / Personal / Family), sorted by time, with unfinished tasks rolling over. Quick-add, long-press to edit. | `expo-sqlite`, TanStack Query |
+| **Eisenhower Priorities** | ✅ | Every task carries a Q1–Q4 quadrant (Do Now, Schedule, Delegate, Eliminate) shown as a colour-coded tag. | Design tokens |
+| **Projects** | ✅ | Projects with due dates (overdue highlighted), progress from real tasks, domain filters, archive / delete. | `expo-sqlite` |
+| **Focus Sessions** | ✅ | 25 / 45 / 90-minute timer that stays accurate in the background and after the app is closed; sessions are logged; local notification when a session ends. | Reanimated 4, `expo-notifications` |
+| **Insights** | ✅ | Streak, XP, weekly rhythm, 5-week activity heatmap, focus efficiency, work-pattern archetype and milestones — all derived on-device from tasks and sessions. | Pure TS (`src/features/insights/stats.ts`) |
+| **Health Garden** | ✅ water · 🛣 steps | Log water from Today; step count from HealthKit / Health Connect is on the roadmap (needs a development build). | `expo-sqlite` |
+| **Daily Spark** | ✅ | Optional morning intention card and 08:00 reminder. | `expo-notifications` |
+| **Offline-first Sync** | ✅ | Works fully offline as a guest. Signing in syncs every change to Supabase (push dirty rows, pull by server cursor, last-write-wins). | Supabase, NetInfo |
+| **Accounts** | ✅ | Optional email sign-up / sign-in, password reset by email link, profile name, in-app account deletion. | Supabase Auth (PKCE) |
+| **App Lock** | ✅ | Optional biometric lock with device-PIN fallback. | `expo-local-authentication` |
+| **Data Export** | ✅ | Export all your data as JSON through the share sheet. | React Native `Share` |
+| **Encrypted Vault** | 🛣 | Client-side AES-GCM encrypted notes (schema columns are in place). | `expo-crypto` AES-GCM, `expo-secure-store` |
+| **Friends Leaderboard** | 🛣 | Weekly XP with friends; today the Insights tab shows your own 7-day XP. | — |
+
+✅ shipped · 🛣 roadmap
 
 ---
 
@@ -104,17 +112,12 @@ Flow is architected around the **Local-First / Remote-Sync** pattern. The applic
 
 ### Key Architectural Layers
 
-1. **Presentation Layer (`/app` & `/src/components`)**:
-   Built on `expo-router` using file-based navigation, layout stacks, and modal screens. UI renders are powered by pre-compiled design tokens.
-
-2. **State & Offline Layer (`/src/lib/sqlite.ts` & `app/_layout.tsx`)**:
-   Uses `expo-sqlite` configured with Write-Ahead Logging (`PRAGMA journal_mode = WAL`). Local mutations set `is_dirty = 1`. `TanStack Query v5` listens to `@react-native-community/netinfo` events to automatically flush dirty queues upon network re-establishment.
-
-3. **Security Layer (`/src/lib/secureStore.ts`)**:
-   Protects local encryption keys using hardware enclave storage (`expo-secure-store`). Sensitive biometric triggers use `expo-local-authentication`.
-
-4. **Persistence & Data Modeling (`/supabase/schema.sql`)**:
-   Supabase PostgreSQL equipped with strict Row Level Security (RLS) policies (`auth.uid() = user_id`) and automated trigger functions (`seed_default_domains`).
+1. **Presentation (`/app`, `/src/components`)** — Expo Router file-based routes; shared components (`TaskRow`, `StatChip`, `ProgressRing`, `WeeklyBarChart`, `StreakHeatmap`, `ChipGroup`…) built on design tokens.
+2. **Local data (`/src/lib/sqlite.ts`, `/src/data`)** — SQLite in WAL mode is the device's source of truth. Versioned migrations (`PRAGMA user_version`), a repository that stamps `updated_at` and a `dirty` flag on every write, and TanStack Query hooks (`useFlowStats`) that the screens read.
+3. **Derived stats (`/src/features/insights/stats.ts`)** — streak, XP, charts, heatmap, milestones and archetype computed from rows; unit-tested.
+4. **Sync (`/src/features/sync`)** — when signed in: push dirty rows parents-first, pull rows whose `server_updated_at` is newer than the stored cursor, merge last-write-wins on `updated_at`. Triggered on sign-in, app foreground, reconnect and 2 s after edits.
+5. **Auth (`/src/features/auth`)** — guest-first: no sign-in wall. Guest data is adopted by the account at sign-in; sign-out uploads pending changes, then clears the device copy.
+6. **Backend (`/supabase`)** — Postgres schema as CLI migrations with Row Level Security on every table and pgTAP tests.
 
 ---
 
@@ -124,16 +127,18 @@ Flow avoids standard generic flat colors in favor of a warm, material-inspired c
 
 ### Color Palette
 
-| Token Key | Hex Value | Visual Swatch | Semantic Purpose |
-| :--- | :--- | :---: | :--- |
-| `Colors.primary` | `#C0603C` | 🧱 | **Terracotta** — Primary brand, action buttons, Q1 Urgent tasks |
-| `Colors.background` | `#FAF6F0` | 📜 | **Cream Linen** — Main app backdrop, warm off-white canvas |
-| `Colors.surface` | `#FFFFFF` | ⚪ | **Pure Linen** — Elevated card surfaces |
-| `Colors.sage` | `#7A9E7E` | 🌿 | **Sage Green** — Personal category, Q2 Important focus tasks |
-| `Colors.domainFamily` | `#C49A6C` | 🍯 | **Warm Amber** — Family domain, Q3 Delegate quadrant |
-| `Colors.textPrimary` | `#2C1E14` | 🪵 | **Deep Walnut** — High-contrast primary headings |
-| `Colors.textSecondary` | `#7A5C45` | 🤎 | **Muted Earth** — Body text & secondary elements |
-| `Colors.border` | `#E8DDD0` | 🌾 | **Soft Oat** — Soft divider lines and card borders |
+All colours live in `src/constants/theme.ts`; text tokens meet WCAG AA on the cream and white surfaces.
+
+| Token | Hex | Purpose |
+| :--- | :--- | :--- |
+| `Colors.primary` | `#C0603C` | **Terracotta** — brand and primary actions only |
+| `Colors.primaryText` | `#9A4A2C` | Terracotta for text (AA) |
+| `Colors.background` | `#FAF6F0` | **Cream linen** canvas |
+| `Colors.surface` | `#FFFFFF` | Cards |
+| `Colors.textPrimary` / `textSecondary` / `textTertiary` | `#2C1E14` / `#664A36` / `#806246` | Headings / body / captions |
+| `Colors.domainWork` / `domainPersonal` / `domainFamily` | `#4F6878` / `#5A7D5D` / `#A87B48` | Domain dots, checkboxes, progress |
+| `Colors.quadrantQ1`–`Q4` (+ `…Bg`) | rosewood / plum / ochre / stone | Priority tags |
+| `Colors.focusDark` | `#1E120C` | Focus mode surface |
 
 ### Typography Hierarchy
 
@@ -159,139 +164,78 @@ import { TextStyles } from '@/src/constants/theme';
 
 ## 🗄 Database & Row Level Security
 
-The Supabase schema enforces zero-trust security where users can only access their own data via PostgreSQL Row Level Security (RLS).
+The schema lives in `supabase/migrations/` and is tested by `supabase/tests/database/*.test.sql` (pgTAP).
 
-### Schema ERD Overview
+| Table | Purpose |
+| :--- | :--- |
+| `profiles` | Display name, timezone, settings (1:1 with `auth.users`) |
+| `domains` | Work / Personal / Family (+ custom later) |
+| `projects` | Name, domain, due date, status |
+| `tasks` | Title, notes, quadrant, status, planned day/time, project, Vault ciphertext columns |
+| `focus_sessions` | Preset, focused seconds, start/end, interrupted |
+| `health_logs` | One row per user, day and metric (`water_glasses`, `steps`) |
+| `achievements` | Unlocked milestones |
 
-```
- ┌──────────────────────┐        ┌──────────────────────┐
- │     auth.users       │        │    public.domains    │
- │──────────────────────│        │──────────────────────│
- │ id (UUID, PK)        │──┐     │ id (UUID, PK)        │
- └──────────────────────┘  │     │ user_id (UUID, FK)   │
-                           ├────>│ name (TEXT)          │
-                           │     │ color (TEXT)         │
-                           │     └──────────────────────┘
-                           │
-                           │     ┌──────────────────────┐
-                           │     │     public.tasks     │
-                           │     │──────────────────────│
-                           │     │ id (UUID, PK)        │
-                           ├────>│ user_id (UUID, FK)   │
-                           │     │ domain_id (UUID, FK) │
-                           │     │ title (TEXT)         │
-                           │     │ quadrant (Q1-Q4)     │
-                           │     │ encrypted_content    │
-                           │     └──────────────────────┘
-                           │
-                           │     ┌──────────────────────┐
-                           │     │public.focus_sessions │
-                           │     │──────────────────────│
-                           │     │ id (UUID, PK)        │
-                           └────>│ user_id (UUID, FK)   │
-                                 │ duration (INTEGER)   │
-                                 │ interrupted (BOOL)   │
-                                 └──────────────────────┘
-```
+Every user-owned table has:
+* **RLS** — owners only: `(select auth.uid()) = user_id` for select / insert / update / delete, granted to `authenticated` only (nothing for `anon`).
+* **Sync columns** — client-written `updated_at`, server-set `server_updated_at` (pull cursor), and `deleted_at` (soft delete so deletions sync).
+* **Last-write-wins trigger** — an update carrying an older `updated_at` than the stored row is ignored.
 
-### Automated User Provisioning
-
-When a new user registers through Supabase Auth, an automated PostgreSQL trigger (`on_auth_user_created`) instantly executes to seed standard domain buckets and streak entries:
-
-```sql
-CREATE OR REPLACE FUNCTION public.seed_default_domains()
-RETURNS TRIGGER AS $$
-BEGIN
-  INSERT INTO public.domains (user_id, name, color, icon, is_default, sort_order)
-  VALUES
-    (NEW.id, 'Work',     '#C0603C', 'briefcase', TRUE, 0),
-    (NEW.id, 'Personal', '#7A9E7E', 'person',    TRUE, 1),
-    (NEW.id, 'Family',   '#C49A6C', 'people',    TRUE, 2);
-
-  INSERT INTO public.streaks (user_id, type)
-  VALUES
-    (NEW.id, 'focus'), (NEW.id, 'tasks'), (NEW.id, 'health'), (NEW.id, 'login');
-
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-```
+New sign-ups are provisioned by `handle_new_user()` (profile + three default domains). `delete_my_account()` lets a signed-in user delete their own account and all data, as app stores require — no service key ever ships in the app. Streaks and XP are derived from tasks and sessions rather than stored.
 
 ---
 
-## 🔒 Security & Privacy Architecture
+## 🔒 Security & Privacy
 
-Flow places data privacy at the core of its architecture:
-
-1. **Hardware Enclave Encryption**:
-   Vault key material is securely generated using cryptographically strong random bytes (`expo-crypto`) and persisted in iOS Keychain or Android KeyStore via `expo-secure-store`.
-2. **AES-256-GCM Payload Protection**:
-   Task notes and vault items are encrypted prior to database persistence. The server stores only ciphertext (`encrypted_content`) and initialization vectors (`encryption_iv`).
-3. **Biometric Guard**:
-   Accessing encrypted features requires biometric authentication (`expo-local-authentication`) utilizing native Face ID, Touch ID, or Android Biometric Prompt.
-4. **Environment Security**:
-   Public environment variables use the `EXPO_PUBLIC_` prefix. Sensitive deployment credentials (Apple Team IDs, keystore passwords) are maintained out of source control.
+1. **Row Level Security** on every table; the app only ever holds the publishable key.
+2. **PKCE auth** with tokens persisted on-device and refreshed only while the app is in the foreground.
+3. **Optional biometric lock** (fingerprint / face, with device-PIN fallback).
+4. **Local-first** — guests' data never leaves the device; signed-in data syncs over HTTPS.
+5. **Secrets** — only `EXPO_PUBLIC_SUPABASE_URL` and the publishable key go in `.env` (gitignored). The database password and service-role key are never used by the app.
 
 ---
 
 ## 🚀 Quick Start
 
 ### Prerequisites
+* **Node.js** 20+ and npm 10+ (use `npx` for the Expo and Supabase CLIs — no global installs needed)
+* **Android**: the Expo Go app for **SDK 57**, or an EAS development build
+* **Supabase** project (free plan is fine) — optional: the app runs as a guest without one
+* **Docker** — only for the optional local Supabase stack
 
-Ensure your environment meets the following requirements:
-* **Node.js**: `^18.0.0` or `>=20.0.0`
-* **npm**: `>=9.0.0` (or `pnpm` / `bun`)
-* **Expo CLI**: Installed globally (`npm i -g expo-cli`) or executed via `npx`
-* **iOS Development**: macOS with Xcode 15+ and iOS Simulator
-* **Android Development**: Android Studio with Android Virtual Device (AVD)
-* **Supabase Account**: CLI installed (`brew install supabase/tap/supabase`)
-
-### 1. Repository Setup
-
+### 1. Install
 ```bash
-# Clone the repository
 git clone https://github.com/Imisi-Hub/flow_mobile_app.git
 cd flow_mobile_app
-
-# Install dependencies
-npm install
+npm install        # .npmrc sets legacy-peer-deps=true
 ```
 
-### 2. Configure Environment Variables
-
-Copy the template configuration file to create `.env`:
-
+### 2. Environment
 ```bash
 cp .env.example .env
 ```
-
-Open `.env` and fill in your Supabase credentials:
-
 ```ini
-EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key-here
+EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=<publishable key: sb_publishable_…>
 ```
 
-### 3. Initialize Database Schema
-
-Apply the Supabase migrations using the SQL Editor in your Supabase Dashboard or via the CLI:
-
+### 3. Database
 ```bash
-# Link project and push database schema
-supabase link --project-ref your-project-ref
-supabase db push
+npx supabase login
+npx supabase link --project-ref <project-ref>   # asks for the database password
+npx supabase db push                            # applies supabase/migrations
+```
+Then in the Supabase dashboard → **Authentication → URL Configuration**, add these redirect URLs so email links open the app:
+```
+flow://**
+exp://**
 ```
 
-### 4. Launch Development Server
-
+### 4. Run
 ```bash
-# Start Expo development server in Custom Dev Client mode
-npm start
+npx expo start --go --tunnel     # Expo Go (SDK 57), works across networks
+npm start                        # development build (expo start --dev-client)
 ```
-
-* Press `i` to launch in iOS Simulator.
-* Press `a` to launch in Android Emulator.
-* Press `w` to open web preview.
 
 ---
 
@@ -299,12 +243,15 @@ npm start
 
 | Command | Purpose |
 | :--- | :--- |
-| `npm start` | Launches Expo Metro bundler with dev client flags (`expo start --dev-client`) |
-| `npm run ios` | Compiles native iOS app and executes on simulator (`expo run:ios`) |
-| `npm run android` | Compiles native Android app and executes on emulator (`expo run:android`) |
-| `npm run web` | Bundles static web distribution using Metro (`expo start --web`) |
-| `npm run typecheck` | Executes strict TypeScript type validation (`tsc --noEmit`) |
-| `npm run lint` | Runs ESLint and Expo code style validation (`expo lint`) |
+| `npm start` | Metro for a development build (`expo start --dev-client`) |
+| `npm run dev` | Metro for Expo Go (`expo start --go`) |
+| `npm run typecheck` | Strict TypeScript check |
+| `npm run lint` | ESLint (`eslint-config-expo`) |
+| `npm test` | Jest unit tests (stats, dates, sync mapping) |
+| `npx supabase test db` | pgTAP database tests (needs `npx supabase start`, Docker) |
+| `npx supabase db push` | Apply migrations to the linked project |
+
+CI (`.github/workflows/ci.yml`) runs typecheck, lint and tests on pushes and PRs to `dev`, `qa` and `main`.
 
 ---
 
@@ -312,47 +259,35 @@ npm start
 
 ```
 flow_mobile_app/
-├── app/                           # Expo Router Screens (File-Based Routing)
-│   ├── _layout.tsx                # Root Provider Stack (QueryClient, Fonts, SQLite Init)
-│   ├── (auth)/                    # Authentication Screens
-│   │   ├── _layout.tsx            # Auth Stack Navigator
-│   │   ├── sign-in.tsx            # Warm Auth Sign-In Form
-│   │   └── sign-up.tsx            # New Account Registration
-│   ├── (tabs)/                    # Main Bottom Tab Navigator
-│   │   ├── _layout.tsx            # Custom Tab Bar Styling & Icons
-│   │   ├── dashboard.tsx          # Eisenhower Matrix & Daily Overview
-│   │   ├── focus.tsx              # Deep Work Timer & Session Controls
-│   │   ├── insights.tsx           # Productivity Analytics & Streaks
-│   │   └── projects.tsx           # Domain Projects & Categories
-│   └── settings.tsx               # Settings & Biometrics Modal
-├── src/                           # Main Application Source Code
-│   ├── components/                # Reusable UI Design System Components
-│   │   └── index.ts               # Barrel Export
-│   ├── constants/                 # Design System & Configuration
-│   │   └── theme.ts               # Color Tokens, Typography, Spacing, Shadows, Radius
-│   ├── features/                  # Feature Modules
-│   │   ├── daily-spark/           # Morning Focus & Ritual Prompts
-│   │   ├── focus/                 # Timer Logic & Sound Engine Specs
-│   │   ├── health-garden/         # HealthKit / Google Fit Integrations
-│   │   ├── matrix/                # Eisenhower Drag & Drop Quadrant Logic
-│   │   ├── projects/              # Project Partitioning & Domain Logic
-│   │   └── vault/                 # Hardware Encrypted Vault Storage
-│   ├── hooks/                     # Custom Shared React Hooks
-│   │   └── index.ts               # Barrel Export
-│   ├── lib/                       # Low-Level Core Libraries
-│   │   ├── secureStore.ts         # Encrypted SecureStore Wrapper (Vault Keys)
-│   │   ├── sqlite.ts              # Local SQLite WAL Cache & Dirty-Tracking DB
-│   │   └── supabase.ts            # Supabase JS Client & Auth Helper Setup
-│   └── types/                     # Shared TypeScript Interfaces & Enums
-│       └── index.ts               # Database & UI Types
-├── supabase/                      # Database Infrastructure
-│   └── schema.sql                 # Production PostgreSQL Schema, RLS & Triggers
-├── assets/                        # App Icons, Splash Screens & Fonts
-├── app.config.ts                  # Expo Dynamic Configuration & Plugin Manifest
-├── babel.config.js                # Babel Configuration with Reanimated Plugin
-├── tsconfig.json                  # TypeScript Compiler Settings (@/* Path Aliases)
-├── .env.example                   # Environment Variable Template
-└── LICENSE                        # MIT License File
+├── app/                        # Expo Router routes
+│   ├── _layout.tsx             # Providers: fonts, SQLite migrations, Query, Auth, Sync, App lock
+│   ├── index.tsx               # Redirect → /(tabs)/dashboard  (must exist)
+│   ├── (auth)/                 # sign-in, sign-up, forgot/reset password, auth-callback
+│   ├── (tabs)/                 # dashboard ("Today"), projects, insights, focus
+│   ├── task-editor.tsx         # Modal: add / edit task
+│   ├── project-editor.tsx      # Modal: add / edit project
+│   ├── profile.tsx             # Modal: display name
+│   └── settings.tsx            # Modal: account, reminders, lock, data
+├── src/
+│   ├── components/             # Shared UI (TaskRow, StatChip, ProgressRing, charts…)
+│   ├── constants/              # theme.ts (tokens), taxonomy.ts (domains, quadrants)
+│   ├── data/                   # repo (SQLite), queries (TanStack), model, demo seed, export
+│   ├── features/
+│   │   ├── auth/               # AuthProvider, auth form pieces
+│   │   ├── sync/               # engine, mapping (+tests), SyncProvider
+│   │   ├── insights/           # stats.ts (+tests)
+│   │   ├── focus/              # useFocusTimer
+│   │   ├── settings/           # device preferences
+│   │   ├── security/           # AppLock
+│   │   └── daily-spark/        # DailySparkCard
+│   ├── hooks/                  # useTabBarHeight
+│   └── lib/                    # sqlite, supabase, dates, notifications, secureStore, initials
+├── supabase/
+│   ├── config.jsonc            # CLI config (local stack)
+│   ├── migrations/             # Schema, RLS, triggers
+│   └── tests/database/         # pgTAP tests
+├── app.config.js               # Expo config & plugins
+└── eas.json                    # EAS build profiles
 ```
 
 ---
@@ -384,23 +319,13 @@ Flow follows a structured Git branching strategy to guarantee production stabili
 
 ## 📦 Build & EAS Deployment
 
-Flow is pre-configured for **Expo Application Services (EAS Build)**:
-
 ```bash
-# Install EAS CLI
-npm install -g eas-cli
-
-# Initialize EAS project configuration
-eas init
-
-# Build for iOS (Simulator or Internal Distribution)
-eas build --platform ios --profile preview
-
-# Build for Android (APK or App Bundle)
-eas build --platform android --profile preview
+npx eas-cli build -p android --profile preview      # installable APK
+npx eas-cli build -p android --profile development  # dev client
+npx eas-cli build -p android --profile production   # Play Store bundle
 ```
 
-> **Note**: Update `app.config.ts` with your unique `projectId` under the `extra.eas` block prior to triggering remote cloud builds.
+> A new native module (e.g. `react-native-svg`) requires a new build — JS-only updates do not. Commit before building.
 
 ---
 
