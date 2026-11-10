@@ -66,5 +66,12 @@
       "/node_modules/",
       "/dist/"
     ]
+  },
+  "expo": {
+    "install": {
+      "exclude": [
+        "react-native-screens"
+      ]
+    }
   }
 }
