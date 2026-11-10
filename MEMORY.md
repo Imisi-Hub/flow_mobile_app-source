@@ -26,7 +26,10 @@
 | **State & Cache** | TanStack Query v5 (`@tanstack/react-query` `^5.102.8`) |
 | **Animations & Gestures**| `react-native-reanimated` `4.5.1`, `react-native-gesture-handler` `~2.32.0` |
 | **Vector Graphics** | `react-native-svg` `15.15.4` (added 2026-11-23 for `ProgressRing`, **native module**) |
-| **Backend / Auth** | Supabase (`@supabase/supabase-js` `^2.109.0`) |
+| **Backend / Auth** | Supabase (`@supabase/supabase-js` `^2.109.0`), PKCE auth, guest-first |
+| **Supabase project** | `flow-dev` · ref `vaxmmsvgwbhczyplfqfm` · West EU (Ireland) · Postgres 17 · Free plan |
+| **Supabase CLI** | via `npx supabase` (no global install); config `supabase/config.jsonc` |
+| **Tests / Lint / CI** | Jest (`jest-expo` + `@react-native/jest-preset` 0.86), ESLint 9 (`eslint-config-expo`), GitHub Actions `ci.yml` |
 
 ---
 
@@ -34,38 +37,35 @@
 
 ```
 app/
-├── _layout.tsx           # Root Stack layout (Font loading, SQLite init, QueryClient, SafeAreaProvider)
-├── index.tsx             # ROOT ENTRY POINT: Redirects flow:/// directly to /(tabs)/dashboard
-├── settings.tsx          # Settings screen (Modal presentation from root stack)
-├── (auth)/               # Authentication route group
-│   ├── _layout.tsx       # Auth stack layout
-│   ├── sign-in.tsx       # Sign in screen (Supabase email/password)
-│   └── sign-up.tsx       # Sign up screen
-└── (tabs)/               # Main bottom-tab navigation group
-    ├── _layout.tsx       # Tab bar: inset-aware height, icon+label pill, dark palette + light status bar on Focus
-    ├── dashboard.tsx     # Route `dashboard`, tab label "Today" (tasks by domain, stat chips, weekly chart)
-    ├── projects.tsx      # Projects management view (due dates, open/completed tasks)
-    ├── insights.tsx      # Analytics & Health Garden data visualization
-    └── focus.tsx         # Focus hero Pomodoro timer with Reanimated ring
+├── _layout.tsx           # Providers: AppLock > SafeArea > Query > Auth > Sync; waits for fonts + SQLite migrations
+├── index.tsx             # ROOT ENTRY POINT: Redirects flow:/// to /(tabs)/dashboard (guest-first, no auth gate)
+├── settings.tsx          # Modal: account/sign-in, reminders, session length, biometric lock, export, demo data
+├── task-editor.tsx       # Modal: add (no id) / edit (?id=) task; long-press any TaskRow
+├── project-editor.tsx    # Modal: add / edit / archive / delete project
+├── profile.tsx           # Modal: display name (signed-in)
+├── (auth)/               # sign-in, sign-up, forgot-password, reset-password, auth-callback (email links)
+└── (tabs)/               # dashboard ("Today"), projects, insights, focus
 
 src/
-├── constants/
-│   ├── theme.ts          # Design tokens (colors, type, spacing, radii, shadows) -- AA-tuned 2026-11-23
-│   └── taxonomy.ts       # DOMAIN_META / QUADRANT_META: domain = dot/accent, quadrant = tag colour
-├── components/           # Shared UI -- reuse these instead of per-screen copies
-│   ├── ProgressRing.tsx  # react-native-svg ring (strokeDashoffset)
-│   ├── ProgressBar.tsx   # Continuous linear bar
-│   ├── WeeklyBarChart.tsx# Mon-Sun bars; value null = future day; `variant="onDark"`
-│   ├── StreakHeatmap.tsx # Calendar heatmap (rows = weeks) + HeatmapLegend
-│   ├── TaskRow.tsx       # Task row with checkbox + QuadrantTag (Today + Projects)
-│   ├── QuadrantTag.tsx   # "Do Now" / "Schedule" / ... pill
-│   ├── StatChip.tsx      # Value-over-label stat chip
-│   └── SectionHeader.tsx # Overline section title with optional right context
-├── hooks/
-│   └── useTabBarHeight.ts# Tab bar height = base + insets.bottom; `contentPaddingBottom` for scroll views
-└── lib/
-    ├── dates.ts          # Week builder, formatDueDate ("Due Fri" / "Due 1 Oct" / "Overdue · 1 Oct"), pluralize
-    └── sampleData.ts     # SINGLE source of mock data: seeded per-date history + shared task store (useSampleStats)
+├── constants/            # theme.ts (AA tokens), taxonomy.ts (DOMAIN_META, QUADRANT_META)
+├── components/           # TaskRow, QuadrantTag, StatChip, SectionHeader, ProgressRing/Bar, WeeklyBarChart,
+│                         # StreakHeatmap, ChipGroup, ScreenLoader -- reuse, don't copy per screen
+├── data/                 # repo.ts (SQLite CRUD + change events), queries.ts (useFlowStats), model.ts,
+│                         # actions.ts, demoSeed.ts (Settings → Load demo data), export.ts
+├── features/
+│   ├── auth/             # AuthProvider (guest/signedIn, data ownership), AuthForm pieces
+│   ├── sync/             # engine.ts (push/pull), mapping.ts (+tests), SyncProvider (triggers)
+│   ├── insights/         # stats.ts (+tests): streak, XP, charts, heatmap, milestones, archetype
+│   ├── focus/            # useFocusTimer (wall-clock, persisted in kv)
+│   ├── settings/         # preferences.ts (kv-backed device prefs + reminder scheduling)
+│   ├── security/         # AppLock (biometric, 30 s re-lock)
+│   └── daily-spark/      # DailySparkCard
+├── hooks/                # useTabBarHeight
+└── lib/                  # sqlite.ts (migrations, LOCAL_OWNER, kv), supabase.ts, dates.ts, notifications.ts,
+                          # initials.ts, secureStore.ts
+supabase/
+├── migrations/           # 20261021100000_core_schema.sql (tables, RLS, LWW, handle_new_user, delete_my_account)
+└── tests/database/       # pgTAP tests (npx supabase test db)
 ```
 
 ---
@@ -130,6 +130,14 @@ Because Apple strictly blocks downloading standalone `.apk` or unsigned `.ipa` f
 
 | Issue / Symptom | Root Cause | Resolution |
 | :--- | :--- | :--- |
+| **"Project is incompatible with this version of Expo Go" (SDK 58)** | Play Store auto-updated Expo Go to SDK 58; project is SDK 57. | Install Expo Go 57.0.9 APK: `https://github.com/expo/expo-go-releases/releases/download/Expo-Go-57.0.9/Expo-Go-57.0.9.apk` (uninstall newer first) and turn off its auto-update. |
+| **`npm` / `expo` / `supabase` ETIMEDOUT from WSL** | DNS returns IPv6 first; WSL often has no IPv6 route. | Prefix with `NODE_OPTIONS=--dns-result-order=ipv4first`; for npm also `npm_config_fetch_retries=6`. |
+| **`npx supabase start` hangs pulling `supabase/postgres`** | Large ECR image, flaky connection (one layer retried 200+ times). | Exclude unused services (`-x studio,imgproxy,...`) or test against the linked project. Needs Docker in WSL. |
+| **`expo-doctor` wants `react-native-screens ~4.26.0`** | Mandatory 4.27.0 pin (Section 3). | `package.json → expo.install.exclude: ["react-native-screens"]`. Remaining Expo patch bumps: run `npx expo install --fix` on a stable connection. |
+| **React Compiler lint: "This value cannot be modified" on `sv.value =`** | `eslint-config-expo` React Compiler rules. | Use Reanimated 4 `sharedValue.set(...)`. Don't `setState` synchronously in effects -- schedule or derive. |
+| **App shows empty screens after install** | Real data layer: new installs start empty. | Settings → Data → **Load demo data** (only into an empty app). |
+| **`pkill -f "expo start"` kills the calling shell** | The pattern matches the shell's own command line. | Find the PID with `pgrep -af "node .*expo start"` and kill that. |
+
 | **Unmatched Route: `flow:///`** | Missing `app/index.tsx` entry file. | Ensure `app/index.tsx` redirects to `/(tabs)/dashboard`. |
 | **Tapping "Sitemap" does nothing** | In production/preview builds, developer sitemap modal is disabled by Expo. | Normal behavior in standalone APK. Fix the routing via `app/index.tsx`. |
 | **`expo doctor` fails on duplicate screens** | `expo-router` internal node_modules has a different screens version. | Match `package.json` dependency and `overrides` to `react-native-screens@4.27.0`. |
@@ -152,6 +160,12 @@ Because Apple strictly blocks downloading standalone `.apk` or unsigned `.ipa` f
 | **2026-09-22** | Flow Scaffold | `fix(android): sanitize app config and resolve notification icon asset` — Removed invalid newArchEnabled and resolved missing notification icon. | `app.json`, `app.config.js`, `assets/notification-icon.png` |
 | **2026-09-23** | Flow Scaffold | `feat(routing): add index redirect to dashboard and establish agent memory` — Added `app/index.tsx` root redirect, registered `index` in stack, and established `MEMORY.md` + `AGENTS.md`. | `app/index.tsx`, `app/_layout.tsx`, `MEMORY.md`, `AGENTS.md` |
 | **2026-11-20** | Dev Environment | `docs(troubleshooting): document expo loading platform query param requirement` — Restored node_modules, started Expo Go cloud tunnel, and documented Metro platform parameter behavior. | `MEMORY.md` |
+| **2026-10-20** | Claude Code | `chore(deps)`, `chore(lint)`, `test(lib)`, `ci` — Phase 0: Jest (jest-expo), ESLint 9 flat config, GitHub Actions CI. | `package.json`, `eslint.config.js`, `.github/workflows/ci.yml`, `src/lib/__tests__` |
+| **2026-10-23** | Claude Code | `feat(db)`, `test(db)` — Phase 1: Supabase CLI config, core schema migration (RLS, LWW, provisioning, `delete_my_account`), pgTAP tests; draft `schema.sql` retired. **Not yet applied to `flow-dev`** (needs `supabase link` + `db push`). | `supabase/**` |
+| **2026-10-30** | Claude Code | `feat(auth)` — Phase 2: guest-first AuthProvider, PKCE email links, forgot/reset password, callback route, sign-up name. | `src/features/auth`, `app/(auth)/*`, `src/lib/supabase.ts` |
+| **2026-11-02** | Claude Code | `feat(data)`, `feat(sync)` — Phases 3–4: SQLite v1 migrations, repo, query hooks, real-data stats; sync engine + SyncProvider; screens off sample data; demo data loader. | `src/data`, `src/features/{insights,sync}`, `app/(tabs)/*`, `app/settings.tsx` |
+| **2026-11-08** | Claude Code | `feat(tasks/projects/focus/settings)` — Phase 5: task & project editors, persistent focus timer + session logging + end alert, reminders, biometric lock, profile, export, Daily Spark. | `app/*-editor.tsx`, `app/profile.tsx`, `src/features/*`, `src/lib/notifications.ts` |
+| **2026-11-10** | Claude Code | `docs(readme)`, `chore(deps)` — Phase 6 (part): README rewritten to match the code; screens pin excluded from Expo validation. Expo patch bumps pending (network). | `README.md`, `package.json` |
 | **2026-11-23** | Claude Code | `fix(ui)` + `feat(data)` + `feat(ui)` — UI audit polish pass: inset-aware tab bar ("Today" label, dark on Focus), SVG `ProgressRing` (**new native dep `react-native-svg` → rebuild required**), chart/subtitle spacing, tab-bar bottom padding, centralized date-aware sample data, shared TaskRow/StatChip/QuadrantTag/SectionHeader/ProgressBar, real due dates + overdue style, AA-tuned tokens (text, quadrant, slate Work domain, focus text). No EAS build triggered. | `app/(tabs)/*`, `app/settings.tsx`, `src/components/*`, `src/constants/theme.ts`, `src/constants/taxonomy.ts`, `src/hooks/*`, `src/lib/dates.ts`, `src/lib/sampleData.ts`, `package.json`, `package-lock.json`, `MEMORY.md` |
 
 ---
