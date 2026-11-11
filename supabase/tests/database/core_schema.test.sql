@@ -1,6 +1,9 @@
--- Run locally with: npx supabase test db   (needs `npx supabase start`)
+-- Run with: npx supabase test db --remote   (or locally after `npx supabase start`)
+-- The CLI enables pgTAP in the `extensions` schema; its temporary login role
+-- doesn't have that schema on its search_path, so set it explicitly.
 begin;
 create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
 
 select plan(16);
 
