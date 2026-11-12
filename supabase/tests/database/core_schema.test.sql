@@ -1,9 +1,20 @@
 -- Run with: npx supabase test db --remote   (or locally after `npx supabase start`)
--- The CLI enables pgTAP in the `extensions` schema; its temporary login role
--- doesn't have that schema on its search_path, so set it explicitly.
+-- `supabase test db` installs pgTAP for the run (schema varies by CLI and
+-- target) and removes it afterwards. Find wherever it lives and put that
+-- schema on the search path so plan(), is(), ok()... resolve.
 begin;
 create extension if not exists pgtap with schema extensions;
-set local search_path = public, extensions;
+do $$
+begin
+  execute format(
+    'set local search_path = public, extensions, %I',
+    (select n.nspname
+       from pg_extension e
+       join pg_namespace n on n.oid = e.extnamespace
+      where e.extname = 'pgtap')
+  );
+end
+$$;
 
 select plan(16);
 
