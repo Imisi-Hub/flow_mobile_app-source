@@ -1,8 +1,13 @@
 -- Run with: npx supabase test db --remote   (or locally after `npx supabase start`)
--- `supabase test db` installs pgTAP for the run (schema varies by CLI and
--- target) and removes it afterwards. Find wherever it lives and put that
--- schema on the search path so plan(), is(), ok()... resolve.
+--
+-- Remote runs connect as the CLI's temporary login role (cli_login_postgres),
+-- which has no USAGE on the `extensions` schema where pgTAP lives -- so pgTAP's
+-- functions are invisible to it ("function plan(integer) does not exist").
+-- The test therefore acts as `postgres` for this transaction only: it can use
+-- pgTAP, create fixture users in auth.users, and switch to `authenticated` to
+-- simulate a signed-in user. Everything is rolled back at the end.
 begin;
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 do $$
 begin
@@ -96,7 +101,7 @@ select throws_ok(
 -- ── Account deletion ─────────────────────────────────────────────────────────
 select lives_ok($$ select public.delete_my_account() $$, 'A can delete their account');
 
-reset role;
+set local role postgres;
 select is(
   (select count(*)::int from public.tasks
      where user_id = '11111111-1111-1111-1111-111111111111'),
