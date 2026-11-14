@@ -222,8 +222,9 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=<publishable key: sb_publishable_…>
 ### 3. Database
 ```bash
 npx supabase login
-npx supabase link --project-ref <project-ref>   # asks for the database password
-npx supabase db push                            # applies supabase/migrations
+npx supabase link --project-ref <project-ref>
+npx supabase db push --remote --dry-run         # preview (CLI v3 targets the LOCAL db unless --remote)
+npx supabase db push --remote                   # applies supabase/migrations
 ```
 Then in the Supabase dashboard → **Authentication → URL Configuration**, add these redirect URLs so email links open the app:
 ```
@@ -248,8 +249,8 @@ npm start                        # development build (expo start --dev-client)
 | `npm run typecheck` | Strict TypeScript check |
 | `npm run lint` | ESLint (`eslint-config-expo`) |
 | `npm test` | Jest unit tests (stats, dates, sync mapping) |
-| `npx supabase test db` | pgTAP database tests (needs `npx supabase start`, Docker) |
-| `npx supabase db push` | Apply migrations to the linked project |
+| `npx supabase test db --remote` | pgTAP database tests against the linked project (rolled back; or omit `--remote` with a local stack) |
+| `npx supabase db push --remote` | Apply migrations to the linked project |
 
 CI (`.github/workflows/ci.yml`) runs typecheck, lint and tests on pushes and PRs to `dev`, `qa` and `main`.
 
