@@ -138,7 +138,8 @@ Because Apple strictly blocks downloading standalone `.apk` or unsigned `.ipa` f
 | **App shows empty screens after install** | Real data layer: new installs start empty. | Settings → Data → **Load demo data** (only into an empty app). |
 | **`supabase db push` fails: `connect ECONNREFUSED 127.0.0.1:54322`** | Supabase CLI v3 targets the **local** stack by default. | Use `npx supabase db push --remote` (and `test db --remote`, `db query --remote`). Agents need the user's consent (`--yes`) for remote writes; `--read-only` for queries. |
 | **pgTAP `function plan(integer) does not exist` on `test db --remote`** | CLI runs tests as temporary `cli_login_postgres`, which lacks USAGE on the `extensions` schema. | Test files start with `begin; set local role postgres;` and return with `set local role postgres` (never `reset role`). |
-| **`pkill -f "expo start"` kills the calling shell** | The pattern matches the shell's own command line. | Find the PID with `pgrep -af "node .*expo start"` and kill that. |
+| **Red screen: `Unable to resolve module @expo/log-box/src/LogBox`** (dev bundle only) | `node_modules` was reinstalled while Metro was running; Metro's WSL file watcher missed the re-created files, so its file map is stale. | Restart Metro with a cleared cache: `npx expo start --go --tunnel --clear`. Always restart Metro after `npm install`. |
+| **`pkill`/`pgrep -f "expo start"` kills the calling shell** | The pattern also matches the shell's own command line. | List with `ps -eo pid,args \| grep "[e]xpo start"` (the `[e]` trick can't match itself) and `kill` that PID. |
 
 | **Unmatched Route: `flow:///`** | Missing `app/index.tsx` entry file. | Ensure `app/index.tsx` redirects to `/(tabs)/dashboard`. |
 | **Tapping "Sitemap" does nothing** | In production/preview builds, developer sitemap modal is disabled by Expo. | Normal behavior in standalone APK. Fix the routing via `app/index.tsx`. |
