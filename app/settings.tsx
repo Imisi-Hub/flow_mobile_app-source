@@ -37,6 +37,7 @@ import { deleteMyAccount, signOut } from "@/src/lib/supabase";
 import { useFlowStats } from "@/src/data/queries";
 import { hasAnyTasks, loadDemoData } from "@/src/data/demoSeed";
 import { shareExport } from "@/src/data/export";
+import { notificationsSupported } from "@/src/lib/notifications";
 import { preferences, REMINDER_TIMES, SESSION_LENGTHS } from "@/src/features/settings/preferences";
 import { authenticate, canUseBiometrics } from "@/src/features/security/AppLock";
 import { useAuth } from "@/src/features/auth/AuthProvider";
@@ -150,11 +151,19 @@ export default function SettingsScreen() {
   const [biometrics, setBiometrics] = useState(preferences.biometricLock);
   const [sessionMinutes, setSessionMinutes] = useState(preferences.sessionMinutes);
 
-  const permissionDenied = () =>
+  const permissionDenied = async () => {
+    if (!(await notificationsSupported())) {
+      Alert.alert(
+        "Not available here",
+        "Reminders need the installed Flow app. Expo Go on Android doesn't include notification support."
+      );
+      return;
+    }
     Alert.alert(
       "Notifications are off",
       "Allow notifications for Flow in your phone's settings to get reminders."
     );
+  };
 
   async function toggleFocusReminder(on: boolean) {
     if (await preferences.setFocusReminder(on)) setFocusReminder(on);

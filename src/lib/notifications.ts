@@ -1,54 +1,76 @@
 /**
  * notifications.ts
  * Local notifications only (no push server): focus-session end alerts and
- * daily reminders. Works in Expo Go and in builds.
+ * daily reminders.
+ *
+ * expo-notifications is loaded lazily: since SDK 53, Expo Go on Android lacks
+ * part of its native code, and a top-level import throws while the module
+ * graph loads (taking every route down with it). Here, if loading fails,
+ * notifications are simply unavailable and every helper is a no-op. Real
+ * builds (EAS APK / dev client) include the native module and work normally.
  */
 import { Platform } from "react-native";
-import * as Notifications from "expo-notifications";
+import type * as NotificationsModule from "expo-notifications";
 
 const CHANNEL_ID = "default"; // matches app.config.js expo-notifications plugin
 
-let initialised = false;
+let loading: Promise<typeof NotificationsModule | null> | null = null;
 
-export async function initNotifications() {
-  if (initialised) return;
-  initialised = true;
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
-  });
-  if (Platform.OS === "android") {
-    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: "Flow reminders",
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
+function loadNotifications(): Promise<typeof NotificationsModule | null> {
+  if (!loading) {
+    loading = import("expo-notifications")
+      .then(async (N) => {
+        N.setNotificationHandler({
+          handleNotification: async () => ({
+            shouldShowBanner: true,
+            shouldShowList: true,
+            shouldPlaySound: true,
+            shouldSetBadge: false,
+          }),
+        });
+        if (Platform.OS === "android") {
+          await N.setNotificationChannelAsync(CHANNEL_ID, {
+            name: "Flow reminders",
+            importance: N.AndroidImportance.DEFAULT,
+          });
+        }
+        return N;
+      })
+      .catch((err: unknown) => {
+        console.warn("[notifications] unavailable in this runtime:", err);
+        return null;
+      });
   }
+  return loading;
+}
+
+/** False in runtimes without the native module (Expo Go on Android). */
+export async function notificationsSupported(): Promise<boolean> {
+  return (await loadNotifications()) !== null;
 }
 
 /** Ask once; returns whether we may notify. */
 export async function ensureNotificationPermission(): Promise<boolean> {
-  await initNotifications();
-  const current = await Notifications.getPermissionsAsync();
+  const N = await loadNotifications();
+  if (!N) return false;
+  const current = await N.getPermissionsAsync();
   if (current.granted) return true;
   if (!current.canAskAgain) return false;
-  const next = await Notifications.requestPermissionsAsync();
+  const next = await N.requestPermissionsAsync();
   return next.granted;
 }
 
 export async function scheduleSessionEnd(seconds: number, silent: boolean): Promise<string | null> {
-  if (!(await ensureNotificationPermission())) return null;
-  return Notifications.scheduleNotificationAsync({
+  const N = await loadNotifications();
+  if (!N || !(await ensureNotificationPermission())) return null;
+  return N.scheduleNotificationAsync({
     content: {
       title: "Focus session complete",
       body: "Nice work. Take a short break before the next one.",
       sound: silent ? undefined : "default",
     },
     trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      type: N.SchedulableTriggerInputTypes.TIME_INTERVAL,
       seconds: Math.max(1, Math.round(seconds)),
       channelId: CHANNEL_ID,
     },
@@ -56,7 +78,9 @@ export async function scheduleSessionEnd(seconds: number, silent: boolean): Prom
 }
 
 export async function cancelNotification(id: string | null | undefined) {
-  if (id) await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+  if (!id) return;
+  const N = await loadNotifications();
+  await N?.cancelScheduledNotificationAsync(id).catch(() => {});
 }
 
 /** Replace a named daily reminder (identifier = key). */
@@ -67,13 +91,14 @@ export async function setDailyReminder(
   title: string,
   body: string
 ): Promise<boolean> {
-  if (!(await ensureNotificationPermission())) return false;
+  const N = await loadNotifications();
+  if (!N || !(await ensureNotificationPermission())) return false;
   await cancelNotification(key);
-  await Notifications.scheduleNotificationAsync({
+  await N.scheduleNotificationAsync({
     identifier: key,
     content: { title, body },
     trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DAILY,
+      type: N.SchedulableTriggerInputTypes.DAILY,
       hour,
       minute,
       channelId: CHANNEL_ID,
