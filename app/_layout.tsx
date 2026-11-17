@@ -23,6 +23,7 @@ import { initializeDatabase } from "@/src/lib/sqlite";
 import { AuthProvider } from "@/src/features/auth/AuthProvider";
 import { SyncProvider } from "@/src/features/sync/SyncProvider";
 import { AppLock } from "@/src/features/security/AppLock";
+import { TourProvider } from "@/src/features/tour/ProductTour";
 
 // ─── TanStack Query Client ────────────────────────────────────────────────────
 //
@@ -113,6 +114,7 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
           <SyncProvider>
+          <TourProvider>
             <Stack screenOptions={{ headerShown: false }}>
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -122,6 +124,7 @@ export default function RootLayout() {
               <Stack.Screen name="project-editor" options={{ ...modalOptions, title: "Project" }} />
               <Stack.Screen name="profile" options={{ ...modalOptions, title: "Profile" }} />
             </Stack>
+          </TourProvider>
           </SyncProvider>
           </AuthProvider>
         </QueryClientProvider>

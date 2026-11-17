@@ -42,6 +42,7 @@ import { preferences, REMINDER_TIMES, SESSION_LENGTHS } from "@/src/features/set
 import { authenticate, canUseBiometrics } from "@/src/features/security/AppLock";
 import { useAuth } from "@/src/features/auth/AuthProvider";
 import { useSync } from "@/src/features/sync/SyncProvider";
+import { useTour } from "@/src/features/tour/ProductTour";
 import { countDirty } from "@/src/features/sync/engine";
 import { pluralize } from "@/src/lib/dates";
 
@@ -146,6 +147,7 @@ export default function SettingsScreen() {
   const auth = useAuth();
   const signedIn = auth.status === "signedIn";
   const sync = useSync();
+  const tour = useTour();
   const [focusReminder, setFocusReminder] = useState(preferences.focusReminder);
   const [dailySpark, setDailySpark] = useState(preferences.dailySpark);
   const [biometrics, setBiometrics] = useState(preferences.biometricLock);
@@ -378,6 +380,19 @@ export default function SettingsScreen() {
           onPress: () => {
             shareExport().catch(() => Alert.alert("Export failed", "Please try again."));
           },
+        },
+      ],
+    },
+    {
+      title: "Help",
+      rows: [
+        {
+          id: "tour",
+          icon: "compass-outline",
+          label: "Take the tour",
+          sublabel: "A one-minute walkthrough of Flow",
+          trailing: "chevron",
+          onPress: tour.start,
         },
       ],
     },
