@@ -96,15 +96,20 @@ These are battle-tested fixes resolved during EAS build and launch debugging. **
 ## 🚀 4. Build, Distribution & Testing Runbook
 
 ### Android Standalone Distribution (Current Working Build)
-* **Latest Verified APK Build ID**: `99f65feb-c285-4de5-a95b-4dde11fdef5d`
+* **Latest APK Build ID**: `9c08f508-e87f-4c62-9806-0aefcab40a8c` (preview, 2026-11-28 real date) — includes react-native-svg, backend, sync, product tour
+* **Build page (share with Android testers)**:
+  👉 `https://expo.dev/accounts/ebendttl/projects/flow/builds/9c08f508-e87f-4c62-9806-0aefcab40a8c`
+* **EAS env vars** (`preview` + `production`): `EXPO_PUBLIC_SUPABASE_URL` (plaintext), `EXPO_PUBLIC_SUPABASE_ANON_KEY` (sensitive). `.env` is gitignored and is NOT uploaded to EAS — keep these in sync with it.
+* **iOS**: needs an Apple Developer Program account → EAS iOS build + TestFlight. App Store Expo Go is SDK 58, so iPhones can't open this SDK 57 project in Expo Go.
+* **Previous APK Build ID**: `99f65feb-c285-4de5-a95b-4dde11fdef5d` (pre-backend; outdated)
 * **Permanent EAS Build Web Page**:  
   👉 `https://expo.dev/accounts/ebendttl/projects/flow/builds/99f65feb-c285-4de5-a95b-4dde11fdef5d`
-* **Direct APK Download URL**:  
+* **Direct APK Download URL (old build `99f65feb`, outdated)**:  
   👉 `https://expo.dev/artifacts/eas/rQq-yACN0pZbVpp90CEAZK_GBqBQ_KaxS3Y7UT5KzD4.apk`
 * **How Client Installs on Android**:
   The client opens the build link in any mobile browser (Chrome/Samsung), taps **Download**, and taps the downloaded APK to install. **No Expo Go or EAS app is needed on Android.**
 
-> ⚠️ **Rebuild required (2026-11-23)**: `react-native-svg` is a native module added after build `99f65feb`. That APK (and any old dev client) does **not** contain it — loading the current JS on it crashes when `ProgressRing` renders. Create a new dev-client / EAS preview build before testing on Android. Expo Go already ships `react-native-svg`, so the iOS tunnel workflow keeps working.
+> ✅ Resolved by build `9c08f508` (react-native-svg now included). Historical note — **Rebuild required (2026-11-23)**: `react-native-svg` is a native module added after build `99f65feb`. That APK (and any old dev client) does **not** contain it — loading the current JS on it crashes when `ProgressRing` renders. Create a new dev-client / EAS preview build before testing on Android. Expo Go already ships `react-native-svg`, so the iOS tunnel workflow keeps working.
 
 ### Triggering a New Android Preview Build
 Always ensure changes are committed to Git before triggering EAS:
@@ -168,6 +173,7 @@ Because Apple strictly blocks downloading standalone `.apk` or unsigned `.ipa` f
 | **2026-10-30** | Claude Code | `feat(auth)` — Phase 2: guest-first AuthProvider, PKCE email links, forgot/reset password, callback route, sign-up name. | `src/features/auth`, `app/(auth)/*`, `src/lib/supabase.ts` |
 | **2026-11-02** | Claude Code | `feat(data)`, `feat(sync)` — Phases 3–4: SQLite v1 migrations, repo, query hooks, real-data stats; sync engine + SyncProvider; screens off sample data; demo data loader. | `src/data`, `src/features/{insights,sync}`, `app/(tabs)/*`, `app/settings.tsx` |
 | **2026-11-08** | Claude Code | `feat(tasks/projects/focus/settings)` — Phase 5: task & project editors, persistent focus timer + session logging + end alert, reminders, biometric lock, profile, export, Daily Spark. | `app/*-editor.tsx`, `app/profile.tsx`, `src/features/*`, `src/lib/notifications.ts` |
+| **2026-11-19** | Claude Code | `build(eas)` — New preview APK `9c08f508` (backend, sync, tour, notifications); EAS env vars added by user. | `MEMORY.md` |
 | **2026-11-14** | Claude Code | `fix(db)` — Migration applied to `flow-dev`; pgTAP suite passes remotely (16/16) after running tests as `postgres`. Docs: CLI v3 `--remote`. | `supabase/tests/database/core_schema.test.sql`, `README.md`, `MEMORY.md` |
 | **2026-11-10** | Claude Code | `docs(readme)`, `chore(deps)` — Phase 6 (part): README rewritten to match the code; screens pin excluded from Expo validation. Expo patch bumps pending (network). | `README.md`, `package.json` |
 | **2026-11-23** | Claude Code | `fix(ui)` + `feat(data)` + `feat(ui)` — UI audit polish pass: inset-aware tab bar ("Today" label, dark on Focus), SVG `ProgressRing` (**new native dep `react-native-svg` → rebuild required**), chart/subtitle spacing, tab-bar bottom padding, centralized date-aware sample data, shared TaskRow/StatChip/QuadrantTag/SectionHeader/ProgressBar, real due dates + overdue style, AA-tuned tokens (text, quadrant, slate Work domain, focus text). No EAS build triggered. | `app/(tabs)/*`, `app/settings.tsx`, `src/components/*`, `src/constants/theme.ts`, `src/constants/taxonomy.ts`, `src/hooks/*`, `src/lib/dates.ts`, `src/lib/sampleData.ts`, `package.json`, `package-lock.json`, `MEMORY.md` |
