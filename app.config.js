@@ -17,10 +17,12 @@ module.exports = ({ config }) => ({
   },
   android: {
     package: "com.imisihub.flow",
+    // Flow drop on brand terracotta; content sits inside the adaptive safe zone
     adaptiveIcon: {
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
-      backgroundColor: "#FAF6F0",
+      monochromeImage: "./assets/android-icon-monochrome.png",
+      backgroundColor: "#C66639",
     },
     predictiveBackGestureEnabled: false,
   },
