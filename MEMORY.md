@@ -102,6 +102,7 @@ These are battle-tested fixes resolved during EAS build and launch debugging. **
 * **EAS env vars** (`preview` + `production`): `EXPO_PUBLIC_SUPABASE_URL` (plaintext), `EXPO_PUBLIC_SUPABASE_ANON_KEY` (sensitive). `.env` is gitignored and is NOT uploaded to EAS — keep these in sync with it.
 * **iOS**: needs an Apple Developer Program account → EAS iOS build + TestFlight. App Store Expo Go is SDK 58, so iPhones can't open this SDK 57 project in Expo Go.
 * **Previous APK Build ID**: `99f65feb-c285-4de5-a95b-4dde11fdef5d` (pre-backend; outdated)
+* **Client test guide (public)**: `https://imisi-hub.github.io/flow_mobile_app/` — GitHub Pages from the orphan `gh-pages` branch (only `index.html` + `.nojekyll`; no app code). Private copy: `https://claude.ai/artifact/Y2VUH5EWov2YZD5W3JMGYr`. Update by committing a new `index.html` to `gh-pages`; never merge it into `dev`. Update its Android link after each new preview build.
 * **Permanent EAS Build Web Page**:  
   👉 `https://expo.dev/accounts/ebendttl/projects/flow/builds/99f65feb-c285-4de5-a95b-4dde11fdef5d`
 * **Direct APK Download URL (old build `99f65feb`, outdated)**:  
