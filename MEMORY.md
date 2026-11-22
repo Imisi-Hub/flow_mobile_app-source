@@ -96,9 +96,10 @@ These are battle-tested fixes resolved during EAS build and launch debugging. **
 ## 🚀 4. Build, Distribution & Testing Runbook
 
 ### Android Standalone Distribution (Current Working Build)
-* **Latest APK Build ID**: `9c08f508-e87f-4c62-9806-0aefcab40a8c` (preview, 2026-11-28 real date) — includes react-native-svg, backend, sync, product tour
+* **Latest APK Build ID**: `02a4b9f5-8bce-4a23-9491-7e03d2437203` (preview, 2026-11-28 real date) — Flow brand icons + everything below
 * **Build page (share with Android testers)**:
-  👉 `https://expo.dev/accounts/ebendttl/projects/flow/builds/9c08f508-e87f-4c62-9806-0aefcab40a8c`
+  👉 `https://expo.dev/accounts/ebendttl/projects/flow/builds/02a4b9f5-8bce-4a23-9491-7e03d2437203`
+* **Previous preview build**: `9c08f508-e87f-4c62-9806-0aefcab40a8c` — backend, sync, product tour (Expo template launcher icon)
 * **EAS env vars** (`preview` + `production`): `EXPO_PUBLIC_SUPABASE_URL` (plaintext), `EXPO_PUBLIC_SUPABASE_ANON_KEY` (sensitive). `.env` is gitignored and is NOT uploaded to EAS — keep these in sync with it.
 * **iOS**: needs an Apple Developer Program account → EAS iOS build + TestFlight. App Store Expo Go is SDK 58, so iPhones can't open this SDK 57 project in Expo Go.
 * **Previous APK Build ID**: `99f65feb-c285-4de5-a95b-4dde11fdef5d` (pre-backend; outdated)
