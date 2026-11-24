@@ -97,8 +97,10 @@ These are battle-tested fixes resolved during EAS build and launch debugging. **
 
 ### Android Standalone Distribution (Current Working Build)
 * **Latest APK Build ID**: `02a4b9f5-8bce-4a23-9491-7e03d2437203` (preview, 2026-11-28 real date) — Flow brand icons + everything below
-* **Build page (share with Android testers)**:
-  👉 `https://expo.dev/accounts/ebendttl/projects/flow/builds/02a4b9f5-8bce-4a23-9491-7e03d2437203`
+* **APK download (share THIS with testers — no login needed)**:
+  👉 `https://expo.dev/artifacts/eas/agFZYyrOjYm-lWQIN6hpItglT_gIj7MskUJIc42OEMk.apk`
+  Get it for any build with `npx eas-cli build:view <id> --json` → `artifacts.buildUrl`.
+* **Build page (owner only, NOT for testers)**: `https://expo.dev/accounts/ebendttl/projects/flow/builds/02a4b9f5-8bce-4a23-9491-7e03d2437203`
 * **Previous preview build**: `9c08f508-e87f-4c62-9806-0aefcab40a8c` — backend, sync, product tour (Expo template launcher icon)
 * **EAS env vars** (`preview` + `production`): `EXPO_PUBLIC_SUPABASE_URL` (plaintext), `EXPO_PUBLIC_SUPABASE_ANON_KEY` (sensitive). `.env` is gitignored and is NOT uploaded to EAS — keep these in sync with it.
 * **iOS**: needs an Apple Developer Program account → EAS iOS build + TestFlight. App Store Expo Go is SDK 58, so iPhones can't open this SDK 57 project in Expo Go.
@@ -138,6 +140,7 @@ Because Apple strictly blocks downloading standalone `.apk` or unsigned `.ipa` f
 
 | Issue / Symptom | Root Cause | Resolution |
 | :--- | :--- | :--- |
+| Tester opens the install link and sees **"Account not found / Project not found"** on expo.dev | EAS build pages (`expo.dev/accounts/…/builds/<id>`) are visible only to members of the owning account (`ebendttl`) | Share the direct APK URL (`expo.dev/artifacts/eas/….apk`, from `eas build:view <id> --json`), which downloads without login. The guide and demo pages use it. |
 | **"Project is incompatible with this version of Expo Go" (SDK 58)** | Play Store auto-updated Expo Go to SDK 58; project is SDK 57. | Install Expo Go 57.0.9 APK: `https://github.com/expo/expo-go-releases/releases/download/Expo-Go-57.0.9/Expo-Go-57.0.9.apk` (uninstall newer first) and turn off its auto-update. |
 | **`npm` / `expo` / `supabase` ETIMEDOUT from WSL** | DNS returns IPv6 first; WSL often has no IPv6 route. | Prefix with `NODE_OPTIONS=--dns-result-order=ipv4first`; for npm also `npm_config_fetch_retries=6`. |
 | **`npx supabase start` hangs pulling `supabase/postgres`** | Large ECR image, flaky connection (one layer retried 200+ times). | Exclude unused services (`-x studio,imgproxy,...`) or test against the linked project. Needs Docker in WSL. |
@@ -181,6 +184,7 @@ Because Apple strictly blocks downloading standalone `.apk` or unsigned `.ipa` f
 | **2026-11-10** | Claude Code | `docs(readme)`, `chore(deps)` — Phase 6 (part): README rewritten to match the code; screens pin excluded from Expo validation. Expo patch bumps pending (network). | `README.md`, `package.json` |
 | **2026-11-23** | Claude Code | `fix(ui)` + `feat(data)` + `feat(ui)` — UI audit polish pass: inset-aware tab bar ("Today" label, dark on Focus), SVG `ProgressRing` (**new native dep `react-native-svg` → rebuild required**), chart/subtitle spacing, tab-bar bottom padding, centralized date-aware sample data, shared TaskRow/StatChip/QuadrantTag/SectionHeader/ProgressBar, real due dates + overdue style, AA-tuned tokens (text, quadrant, slate Work domain, focus text). No EAS build triggered. | `app/(tabs)/*`, `app/settings.tsx`, `src/components/*`, `src/constants/theme.ts`, `src/constants/taxonomy.ts`, `src/hooks/*`, `src/lib/dates.ts`, `src/lib/sampleData.ts`, `package.json`, `package-lock.json`, `MEMORY.md` |
 | **2026-11-23** | Claude Code | `docs(pages)` — Walkthrough video published to GitHub Pages at `/demo/` (MP4 + poster + chapter page) and linked from the client test guide header (public and private copies). | `gh-pages:demo/*`, `gh-pages:index.html`, `MEMORY.md` |
+| **2026-11-24** | Claude Code | `fix(pages)` — The tester install link now points to the public APK download; the Expo build page showed "Account not found" to anyone outside `ebendttl`. Updated the guide (Pages + private copy) and the demo page. | `gh-pages:index.html`, `gh-pages:demo/index.html`, `MEMORY.md` |
 
 ---
 
