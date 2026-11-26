@@ -106,6 +106,7 @@ These are battle-tested fixes resolved during EAS build and launch debugging. **
 * **iOS**: needs an Apple Developer Program account → EAS iOS build + TestFlight. App Store Expo Go is SDK 58, so iPhones can't open this SDK 57 project in Expo Go.
 * **Previous APK Build ID**: `99f65feb-c285-4de5-a95b-4dde11fdef5d` (pre-backend; outdated)
 * **Client test guide (public)**: `https://imisi-hub.github.io/flow_mobile_app/` — GitHub Pages from the orphan `gh-pages` branch (`index.html`, `.nojekyll` and `demo/`; no app code). Private copy: `https://claude.ai/artifact/Y2VUH5EWov2YZD5W3JMGYr`. Update by committing a new `index.html` to `gh-pages`; never merge it into `dev`. Update its Android link after each new preview build.
+* **Mirror (for networks that can't reach `*.github.io`, e.g. `ERR_CONNECTION_TIMED_OUT`)**: guide `https://raw.githack.com/Imisi-Hub/flow_mobile_app/gh-pages/index.html`, video page `https://raw.githack.com/Imisi-Hub/flow_mobile_app/gh-pages/demo/index.html`. Serves the same `gh-pages` branch (cache refreshes within minutes; the repo must stay public). That's why the pages link each other by `…/index.html`, not by folder.
 * **Walkthrough video (public)**: `https://imisi-hub.github.io/flow_mobile_app/demo/` — `gh-pages:demo/` holds `index.html` (chapter buttons that seek to each of the 16 steps), `flow-explainer.mp4` (1:54, 720p, ~13 MB: the Motion film exported and then compressed with ffmpeg crf 24 + faststart) and `poster.jpg`. The guide links to it from its header. Source film: `https://claude.ai/artifact/EXg4jjE37PCnybiganYRRk`. If the film changes, re-export it, re-compress it, and update the chapter times.
 * **Permanent EAS Build Web Page**:  
   👉 `https://expo.dev/accounts/ebendttl/projects/flow/builds/99f65feb-c285-4de5-a95b-4dde11fdef5d`
@@ -140,6 +141,7 @@ Because Apple strictly blocks downloading standalone `.apk` or unsigned `.ipa` f
 
 | Issue / Symptom | Root Cause | Resolution |
 | :--- | :--- | :--- |
+| `imisi-hub.github.io` shows `ERR_CONNECTION_TIMED_OUT` while githubstatus shows Pages operational | The user's network/ISP drops traffic to the GitHub Pages IPs (`185.199.108–111.153`), so every `*.github.io` site fails, while `raw.githubusercontent.com` still works | Share the raw.githack mirror links (Section 4) as well as the github.io links. |
 | Test guide / demo links (`imisi-hub.github.io/flow_mobile_app/…`) stop opening | The `Imisi-Hub` org is on GitHub **Free**, which serves Pages only from public repos. Making the repo private unpublishes Pages, and making it public again does **not** turn Pages back on | Keep the repo public, or move the Pages content to a separate public repo. To restore: `gh api -X POST repos/Imisi-Hub/flow_mobile_app/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'` (or Settings → Pages → branch `gh-pages`, `/`). |
 | Tester opens the install link and sees **"Account not found / Project not found"** on expo.dev | EAS build pages (`expo.dev/accounts/…/builds/<id>`) are visible only to members of the owning account (`ebendttl`) | Share the direct APK URL (`expo.dev/artifacts/eas/….apk`, from `eas build:view <id> --json`), which downloads without login. The guide and demo pages use it. |
 | **"Project is incompatible with this version of Expo Go" (SDK 58)** | Play Store auto-updated Expo Go to SDK 58; project is SDK 57. | Install Expo Go 57.0.9 APK: `https://github.com/expo/expo-go-releases/releases/download/Expo-Go-57.0.9/Expo-Go-57.0.9.apk` (uninstall newer first) and turn off its auto-update. |
@@ -187,6 +189,7 @@ Because Apple strictly blocks downloading standalone `.apk` or unsigned `.ipa` f
 | **2026-11-23** | Claude Code | `docs(pages)` — Walkthrough video published to GitHub Pages at `/demo/` (MP4 + poster + chapter page) and linked from the client test guide header (public and private copies). | `gh-pages:demo/*`, `gh-pages:index.html`, `MEMORY.md` |
 | **2026-11-24** | Claude Code | `fix(pages)` — The tester install link now points to the public APK download; the Expo build page showed "Account not found" to anyone outside `ebendttl`. Updated the guide (Pages + private copy) and the demo page. | `gh-pages:index.html`, `gh-pages:demo/index.html`, `MEMORY.md` |
 | **2026-11-25** | Claude Code | `docs(memory)` — Pages was unpublished when the repo was briefly made private (Free plan); re-enabled from `gh-pages` (deployment succeeded). Gotcha documented. | `MEMORY.md` |
+| **2026-11-26** | Claude Code | `docs(pages)` — Added the raw.githack mirror for networks that block github.io; the pages now link each other by `index.html`. | `gh-pages:index.html`, `gh-pages:demo/index.html`, `MEMORY.md` |
 
 ---
 
