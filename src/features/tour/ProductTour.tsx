@@ -13,7 +13,8 @@ import { Modal, View, Text, StyleSheet, TouchableOpacity, Alert } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { Colors, FontFamily, FontSize, Radius, Spacing, Shadows } from "@/src/constants/theme";
+import { FontFamily, FontSize, Radius, Spacing, Shadows, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { getKv, setKv } from "@/src/lib/sqlite";
 import { TAB_BAR_BASE_HEIGHT } from "@/src/hooks/useTabBarHeight";
 import { hasAnyTasks, loadDemoData } from "@/src/data/demoSeed";
@@ -88,6 +89,7 @@ function shouldAutoStart(): boolean {
 }
 
 export function TourProvider({ children }: { children: React.ReactNode }) {
+  const { Colors, styles } = useTheme(makeStyles);
   const [step, setStep] = useState<number | null>(() => (shouldAutoStart() ? 0 : null));
   const insets = useSafeAreaInsets();
 
@@ -212,7 +214,8 @@ export function useTour(): TourContextValue {
   return ctx;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: "flex-end",

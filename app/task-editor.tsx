@@ -18,7 +18,8 @@ import {
   Platform,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Colors, FontFamily, FontSize, Radius, Spacing, Shadows } from "@/src/constants/theme";
+import { FontFamily, FontSize, Radius, Spacing, Shadows, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { DOMAIN_META, QUADRANT_META, Quadrant } from "@/src/constants/taxonomy";
 import { ChipGroup, ChipOption } from "@/src/components/ChipGroup";
 import { ScreenLoader } from "@/src/components/ScreenLoader";
@@ -65,6 +66,7 @@ function TaskForm({
   defaultProjectId?: string;
   defaultDay: DayChoice;
 }) {
+  const { Colors, styles } = useTheme(makeStyles);
   const today = stats.today;
   const todayKey = dateKey(today);
   const tomorrowKey = dateKey(addDays(today, 1));
@@ -260,7 +262,8 @@ function TaskForm({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: Colors.background,

@@ -6,11 +6,12 @@ module.exports = ({ config }) => ({
   ...config,
   name: "Flow",
   slug: "flow",
-  version: "1.0.0",
+  version: "0.1.0", // pre-launch; 1.0 is the public release
   orientation: "portrait",
   icon: "./assets/icon.png",
   scheme: "flow",
-  userInterfaceStyle: "light",
+  // Follows the system; Settings → Appearance can force light or dark
+  userInterfaceStyle: "automatic",
   ios: {
     supportsTablet: false,
     bundleIdentifier: "com.imisihub.flow",

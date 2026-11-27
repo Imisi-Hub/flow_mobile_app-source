@@ -7,7 +7,8 @@
  */
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { Colors, FontFamily, FontSize, Radius, Spacing } from "@/src/constants/theme";
+import { FontFamily, FontSize, Radius, Spacing, type Palette, Palettes } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 
 export type HeatmapCell = {
   date: string;          // YYYY-MM-DD
@@ -22,14 +23,12 @@ type Props = {
   accessibilityLabel?: string;
 };
 
-/** Level 0 (none) .. 4 (most). Exported so legends use the same ramp. */
-export const HEATMAP_LEVEL_COLORS = [
-  Colors.chartGrid,
-  "#EAD7C6",
-  "#D6B193",
-  "#BC8B6A",
-  "#8E5C3F",
-] as const;
+/** Level 0 (none) .. 4 (most) for the active theme -- legends use the same ramp. */
+export function heatmapLevelColors(Colors: Palette): readonly string[] {
+  return Colors.background === Palettes.dark.background
+    ? [Colors.chartGrid, "#4A3022", "#7A4A32", "#A86844", "#E0A07D"]
+    : [Colors.chartGrid, "#EAD7C6", "#D6B193", "#BC8B6A", "#8E5C3F"];
+}
 
 export function StreakHeatmap({
   weeks,
@@ -37,6 +36,7 @@ export function StreakHeatmap({
   dayLabels = ["M", "T", "W", "T", "F", "S", "S"],
   accessibilityLabel,
 }: Props) {
+  const { Colors, styles } = useTheme(makeStyles);
   return (
     <View
       style={styles.container}
@@ -64,7 +64,7 @@ export function StreakHeatmap({
                 styles.cell,
                 cell.value === null
                   ? styles.cellFuture
-                  : { backgroundColor: HEATMAP_LEVEL_COLORS[Math.min(cell.value, 4)] },
+                  : { backgroundColor: heatmapLevelColors(Colors)[Math.min(cell.value, 4)] },
                 cell.isToday && styles.cellToday,
               ]}
             />
@@ -77,10 +77,11 @@ export function StreakHeatmap({
 
 /** "Less [] [] [] [] [] More" */
 export function HeatmapLegend() {
+  const { Colors, styles } = useTheme(makeStyles);
   return (
     <View style={styles.legend}>
       <Text style={styles.legendLabel}>Less</Text>
-      {HEATMAP_LEVEL_COLORS.map((c) => (
+      {heatmapLevelColors(Colors).map((c) => (
         <View key={c} style={[styles.legendCell, { backgroundColor: c }]} />
       ))}
       <Text style={styles.legendLabel}>More</Text>
@@ -90,7 +91,8 @@ export function HeatmapLegend() {
 
 const CELL_GAP = 6;
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   container: {
     gap: CELL_GAP,
   },

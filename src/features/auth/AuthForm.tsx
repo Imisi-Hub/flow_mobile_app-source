@@ -16,7 +16,8 @@ import {
   ScrollView,
   Platform,
 } from "react-native";
-import { Colors, FontFamily, FontSize, Spacing, Radius, Shadows } from "@/src/constants/theme";
+import { FontFamily, FontSize, Spacing, Radius, Shadows, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 
 export function AuthScreen({
   title,
@@ -29,6 +30,7 @@ export function AuthScreen({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const { styles } = useTheme(makeStyles);
   return (
     <KeyboardAvoidingView
       style={styles.container}
@@ -53,6 +55,7 @@ export function AuthScreen({
 }
 
 export function AuthField({ label, ...input }: TextInputProps & { label: string }) {
+  const { Colors, styles } = useTheme(makeStyles);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label.toUpperCase()}</Text>
@@ -77,6 +80,7 @@ export function AuthButton({
   loading?: boolean;
   id?: string;
 }) {
+  const { Colors, styles } = useTheme(makeStyles);
   return (
     <TouchableOpacity
       id={id}
@@ -98,6 +102,7 @@ export function AuthButton({
 }
 
 export function AuthLink({ label, onPress, id }: { label: string; onPress: () => void; id?: string }) {
+  const { styles } = useTheme(makeStyles);
   return (
     <TouchableOpacity
       id={id}
@@ -111,7 +116,8 @@ export function AuthLink({ label, onPress, id }: { label: string; onPress: () =>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,

@@ -5,7 +5,8 @@
  */
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { Colors, FontFamily, FontSize, Radius, Spacing } from "@/src/constants/theme";
+import { FontFamily, FontSize, Radius, Spacing, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { Quadrant, QUADRANT_META } from "@/src/constants/taxonomy";
 
 type Props = {
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export function QuadrantTag({ quadrant, onDark = false, muted = false }: Props) {
+  const { Colors, styles } = useTheme(makeStyles);
   const meta = QUADRANT_META[quadrant];
   return (
     <View
@@ -32,7 +34,8 @@ export function QuadrantTag({ quadrant, onDark = false, muted = false }: Props) 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   tag: {
     alignSelf: "flex-start",
     paddingHorizontal: Spacing.sm,

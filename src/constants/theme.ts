@@ -3,8 +3,9 @@
 // Inspired by natural materials: terracotta, cream linen, sage, aged wood.
 
 // Colors
+// Light is the daytime default; Dark mirrors every key (see DarkColors).
 
-export const Colors = {
+const LightColors = {
   // Primary -- warm burnt-orange / terracotta
   primary: "#C0603C",
   primaryLight: "#D4855E",
@@ -85,6 +86,99 @@ export const Colors = {
   focusTextMuted: "#A8968A",     // ~5.7:1 on focusDarkSurface -- smallest legible text
 } as const;
 
+export type Palette = { readonly [K in keyof typeof LightColors]: string };
+export type ColorScheme = "light" | "dark";
+
+// Warm night palette: espresso surfaces, cream text, terracotta kept for
+// brand fills (cream text on #C0603C stays 3.9:1, large-text AA) and a
+// lighter terracotta for text/icons on dark backgrounds.
+const DarkColors: Palette = {
+  primary: "#C0603C",
+  primaryLight: "#E0A07D",
+  primaryDark: "#9A4A2C",
+  primaryMuted: "#3A2419",
+  primaryText: "#EBA885",
+  primarySurface: "#9A4A2C",
+
+  background: "#15100C",
+  backgroundSecondary: "#1F1712",
+  surface: "#241A14",
+  surfaceWarm: "#291E17",
+  surfaceElevated: "#2E231B",
+
+  sage: "#8DB391",
+  sageLight: "#A8C5AB",
+  sageDark: "#7FA582",
+  sageMuted: "#233026",
+
+  textPrimary: "#F5EDE3",
+  textSecondary: "#D6C4B3",
+  textTertiary: "#B39D89",
+  textDisabled: "#7A6656",
+  textOnDark: "#FAF6F0",
+  textOnPrimary: "#FAF6F0",
+
+  domainWork: "#8BA4B5",
+  domainPersonal: "#8DB391",
+  domainFamily: "#D0A26C",
+
+  success: "#7DB07D",
+  warning: "#D9B04A",
+  error: "#E07A7A",
+  info: "#7FAACB",
+  gold: "#D9B04A",
+
+  quadrantQ1: "#E9909A",
+  quadrantQ1Bg: "#3A1E22",
+  quadrantQ2: "#C2A6D6",
+  quadrantQ2Bg: "#2C2333",
+  quadrantQ3: "#D9B860",
+  quadrantQ3Bg: "#30291A",
+  quadrantQ4: "#BDB2A6",
+  quadrantQ4Bg: "#2B2723",
+
+  chartFill: "#9C7259",
+  chartToday: "#E0A07D",
+  chartFillLight: "#3A2419",
+  chartFillAlt: "#8DB391",
+  chartFillAltLight: "#233026",
+  chartGrid: "#332820",
+  chartTrack: "#2E241C",
+
+  border: "#3A2D24",
+  borderLight: "#2F241C",
+  divider: "#33271F",
+  shadow: "#000000",
+
+  overlay: "rgba(0, 0, 0, 0.55)",
+  shimmer: "rgba(36, 26, 20, 0.8)",
+
+  focusDark: "#100B08",
+  focusDarkSurface: "#1F1611",
+  focusDarkMuted: "#33251C",
+  focusTextSecondary: "#C9B8A8",
+  focusTextMuted: "#A8968A",
+};
+
+export const Palettes: Record<ColorScheme, Palette> = { light: LightColors, dark: DarkColors };
+
+// The palette in use right now. ThemeProvider sets it before its children
+// render, so module-level helpers (taxonomy colours, TextStyles) and the
+// `Colors` proxy below always resolve against the active theme.
+let activePalette: Palette = LightColors;
+export function setActiveScheme(scheme: ColorScheme) {
+  activePalette = Palettes[scheme];
+}
+
+/**
+ * Colours of the active theme. Inside components prefer
+ * `const { Colors, styles } = useTheme(makeStyles)` so the component
+ * re-renders when the theme changes.
+ */
+export const Colors: Palette = new Proxy(LightColors as Palette, {
+  get: (_target, key: string) => activePalette[key as keyof Palette],
+});
+
 // Typography
 
 export const FontFamily = {
@@ -142,64 +236,64 @@ export const TextStyles = {
     fontSize: FontSize.display,
     lineHeight: FontSize.display * LineHeight.tight,
     letterSpacing: LetterSpacing.tighter,
-    color: Colors.textPrimary,
+    get color() { return activePalette.textPrimary; },
   },
   h1: {
     fontFamily: FontFamily.headingBold,
     fontSize: FontSize.xxxl,
     lineHeight: FontSize.xxxl * LineHeight.snug,
     letterSpacing: LetterSpacing.tight,
-    color: Colors.textPrimary,
+    get color() { return activePalette.textPrimary; },
   },
   h2: {
     fontFamily: FontFamily.headingSemiBold,
     fontSize: FontSize.xxl,
     lineHeight: FontSize.xxl * LineHeight.snug,
     letterSpacing: LetterSpacing.tight,
-    color: Colors.textPrimary,
+    get color() { return activePalette.textPrimary; },
   },
   h3: {
     fontFamily: FontFamily.headingSemiBold,
     fontSize: FontSize.xl,
     lineHeight: FontSize.xl * LineHeight.normal,
-    color: Colors.textPrimary,
+    get color() { return activePalette.textPrimary; },
   },
   h4: {
     fontFamily: FontFamily.headingMedium,
     fontSize: FontSize.lg,
     lineHeight: FontSize.lg * LineHeight.normal,
-    color: Colors.textPrimary,
+    get color() { return activePalette.textPrimary; },
   },
   bodyLarge: {
     fontFamily: FontFamily.bodyRegular,
     fontSize: FontSize.md,
     lineHeight: FontSize.md * LineHeight.normal,
-    color: Colors.textSecondary,
+    get color() { return activePalette.textSecondary; },
   },
   body: {
     fontFamily: FontFamily.bodyRegular,
     fontSize: FontSize.base,
     lineHeight: FontSize.base * LineHeight.normal,
-    color: Colors.textSecondary,
+    get color() { return activePalette.textSecondary; },
   },
   bodySmall: {
     fontFamily: FontFamily.bodyRegular,
     fontSize: FontSize.sm,
     lineHeight: FontSize.sm * LineHeight.normal,
-    color: Colors.textTertiary,
+    get color() { return activePalette.textTertiary; },
   },
   label: {
     fontFamily: FontFamily.bodySemiBold,
     fontSize: FontSize.sm,
     lineHeight: FontSize.sm * LineHeight.snug,
     letterSpacing: LetterSpacing.wide,
-    color: Colors.textSecondary,
+    get color() { return activePalette.textSecondary; },
   },
   caption: {
     fontFamily: FontFamily.bodyRegular,
     fontSize: FontSize.xs,
     lineHeight: FontSize.xs * LineHeight.normal,
-    color: Colors.textTertiary,
+    get color() { return activePalette.textTertiary; },
   },
   button: {
     fontFamily: FontFamily.bodySemiBold,
@@ -211,7 +305,7 @@ export const TextStyles = {
     fontFamily: FontFamily.bodySemiBold,
     fontSize: FontSize.xs,
     letterSpacing: LetterSpacing.widest,
-    color: Colors.textTertiary,
+    get color() { return activePalette.textTertiary; },
   },
 } as const;
 
@@ -258,7 +352,7 @@ export const Shadows = {
   },
   // Subtle card lift
   xs: {
-    shadowColor: Colors.shadow,
+    shadowColor: "#2C1E14",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 4,
@@ -266,7 +360,7 @@ export const Shadows = {
   },
   // Default card
   sm: {
-    shadowColor: Colors.shadow,
+    shadowColor: "#2C1E14",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 8,
@@ -274,7 +368,7 @@ export const Shadows = {
   },
   // Floating elements
   md: {
-    shadowColor: Colors.shadow,
+    shadowColor: "#2C1E14",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 16,
@@ -282,7 +376,7 @@ export const Shadows = {
   },
   // Modals, sheets
   lg: {
-    shadowColor: Colors.shadow,
+    shadowColor: "#2C1E14",
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.10,
     shadowRadius: 24,
@@ -290,7 +384,7 @@ export const Shadows = {
   },
   // Hero elements
   xl: {
-    shadowColor: Colors.shadow,
+    shadowColor: "#2C1E14",
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.12,
     shadowRadius: 32,

@@ -1,12 +1,14 @@
 import React from "react";
 import { Stack } from "expo-router";
-import { Colors } from "@/src/constants/theme";
+import { type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 
 // ─── Auth Stack Layout ────────────────────────────────────────────────────────
 // Wraps the sign-in and sign-up screens.
 // No header shown - each screen manages its own visual header.
 
 export default function AuthLayout() {
+  const { Colors } = useTheme();
   return (
     <Stack
       screenOptions={{

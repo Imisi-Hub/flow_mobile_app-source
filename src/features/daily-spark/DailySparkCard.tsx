@@ -7,7 +7,8 @@ import React, { useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { Colors, FontFamily, FontSize, Radius, Spacing, Shadows } from "@/src/constants/theme";
+import { FontFamily, FontSize, Radius, Spacing, Shadows, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { getKv, setKv } from "@/src/lib/sqlite";
 import { dateKey } from "@/src/lib/dates";
 import { preferences } from "@/src/features/settings/preferences";
@@ -15,6 +16,7 @@ import { preferences } from "@/src/features/settings/preferences";
 const DISMISSED_KEY = "spark.dismissedOn";
 
 export function DailySparkCard({ today }: { today: Date }) {
+  const { Colors, styles } = useTheme(makeStyles);
   const todayKey = dateKey(today);
   const [visible, setVisible] = useState(
     () => preferences.dailySpark() && today.getHours() < 12 && getKv(DISMISSED_KEY) !== todayKey
@@ -58,7 +60,8 @@ export function DailySparkCard({ today }: { today: Date }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   card: {
     backgroundColor: Colors.surface,
     borderRadius: Radius.xl,

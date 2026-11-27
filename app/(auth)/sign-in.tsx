@@ -23,18 +23,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, Link } from "expo-router";
-import {
-  Colors,
-  FontFamily,
-  FontSize,
-  Spacing,
-  Radius,
-  Shadows,
-  TextStyles,
-} from "@/src/constants/theme";
+import { FontFamily, FontSize, Spacing, Radius, Shadows, TextStyles, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { signInWithEmail } from "@/src/lib/supabase";
 
 export default function SignInScreen() {
+  const { Colors, styles } = useTheme(makeStyles);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -190,7 +184,8 @@ export default function SignInScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   guestRow: {
     alignSelf: "center",
     minHeight: 44,

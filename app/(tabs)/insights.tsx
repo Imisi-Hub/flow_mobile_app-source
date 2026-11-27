@@ -27,15 +27,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import {
-  Colors,
-  FontFamily,
-  FontSize,
-  Spacing,
-  Radius,
-  Shadows,
-  TextStyles,
-} from "@/src/constants/theme";
+import { FontFamily, FontSize, Spacing, Radius, Shadows, TextStyles, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { WeeklyBarChart } from "@/src/components/WeeklyBarChart";
 import { StreakHeatmap, HeatmapLegend } from "@/src/components/StreakHeatmap";
 import { ProgressRing } from "@/src/components/ProgressRing";
@@ -95,6 +88,7 @@ function GardenMetric({
   goal: number;
   unit: string;
 }) {
+  const { Colors, styles } = useTheme(makeStyles);
   return (
     <View
       style={styles.gardenItem}
@@ -117,6 +111,7 @@ function GardenMetric({
 // ---------------------------------------------------------------------------
 
 export default function InsightsScreen() {
+  const { Colors, styles } = useTheme(makeStyles);
   const stats = useFlowStats();
   const auth = useAuth();
   const { contentPaddingBottom } = useTabBarHeight();
@@ -344,7 +339,8 @@ export default function InsightsScreen() {
 // Styles
 // ---------------------------------------------------------------------------
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,

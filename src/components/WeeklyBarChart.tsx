@@ -11,7 +11,8 @@
  */
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { Colors, FontFamily, FontSize, Radius, Spacing } from "@/src/constants/theme";
+import { FontFamily, FontSize, Radius, Spacing, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 
 export type BarDatum = {
   day: string;          // "M" | "T" | "W" | "T" | "F" | "S" | "S"
@@ -30,7 +31,7 @@ type Props = {
 
 const MIN_VISIBLE_BAR = 6;
 
-const PALETTE = {
+const chartPalette = (Colors: Palette) => ({
   light: {
     fill: Colors.chartFill,
     today: Colors.chartToday,
@@ -47,7 +48,7 @@ const PALETTE = {
     labelToday: Colors.textOnDark,
     labelFuture: Colors.textOnDark + "99",
   },
-} as const;
+});
 
 export function WeeklyBarChart({
   data,
@@ -56,7 +57,8 @@ export function WeeklyBarChart({
   showValues = false,
   accessibilityLabel,
 }: Props) {
-  const palette = PALETTE[variant];
+  const { Colors, styles } = useTheme(makeStyles);
+  const palette = chartPalette(Colors)[variant];
   const max = Math.max(...data.map((d) => d.value ?? 0), 1);
 
   return (
@@ -104,7 +106,8 @@ export function WeeklyBarChart({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "flex-end",

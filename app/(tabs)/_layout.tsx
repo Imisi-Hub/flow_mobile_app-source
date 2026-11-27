@@ -3,7 +3,8 @@ import { Tabs, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { StyleSheet, View, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Colors, FontFamily, Radius, Shadows, Spacing } from "@/src/constants/theme";
+import { FontFamily, Radius, Shadows, Spacing, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import {
   useTabBarHeight,
   TAB_BAR_BASE_HEIGHT,
@@ -29,6 +30,7 @@ type TabIconProps = {
 };
 
 function TabIcon({ name, focused, label, dark }: TabIconProps) {
+  const { Colors, styles } = useTheme(makeStyles);
   const activeColor = dark ? Colors.textOnDark : Colors.primaryText;
   const inactiveColor = dark ? Colors.focusTextMuted : Colors.textTertiary;
   const color = focused ? activeColor : inactiveColor;
@@ -61,6 +63,7 @@ const TABS = [
 // ─── Bottom Tab Layout ────────────────────────────────────────────────────────
 
 export default function TabLayout() {
+  const { Colors, scheme, styles } = useTheme(makeStyles);
   const tabBar = useTabBarHeight();
   const segments = useSegments();
   // Focus is a dark screen: the tab bar and status bar follow it.
@@ -68,7 +71,7 @@ export default function TabLayout() {
 
   return (
     <>
-      <StatusBar style={dark ? "light" : "dark"} />
+      <StatusBar style={dark || scheme === "dark" ? "light" : "dark"} />
       <Tabs
         screenOptions={{
           headerShown: false,
@@ -109,7 +112,8 @@ export default function TabLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   tabBar: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: TAB_BAR_PADDING_TOP,

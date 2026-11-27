@@ -6,7 +6,8 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Colors, FontFamily, FontSize, Radius, Spacing, Shadows } from "@/src/constants/theme";
+import { FontFamily, FontSize, Radius, Spacing, Shadows, Colors, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 
 type Props = {
   value: string;
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export function StatChip({ value, label, icon, iconColor = Colors.textSecondary }: Props) {
+  const { styles } = useTheme(makeStyles);
   return (
     <View style={styles.chip} accessible accessibilityLabel={`${value} ${label}`}>
       <View style={styles.valueRow}>
@@ -27,7 +29,8 @@ export function StatChip({ value, label, icon, iconColor = Colors.textSecondary 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   chip: {
     flex: 1,
     backgroundColor: Colors.surface,

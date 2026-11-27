@@ -23,15 +23,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import {
-  Colors,
-  FontFamily,
-  FontSize,
-  Spacing,
-  Radius,
-  Shadows,
-  TextStyles,
-} from "@/src/constants/theme";
+import { FontFamily, FontSize, Spacing, Radius, Shadows, TextStyles, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { DOMAINS, DOMAIN_META, Domain } from "@/src/constants/taxonomy";
 import { WeeklyBarChart } from "@/src/components/WeeklyBarChart";
 import { TaskRow, TaskDivider } from "@/src/components/TaskRow";
@@ -58,6 +51,7 @@ const FILTERS: { key: DomainFilter; label: string }[] = [
 // ---------------------------------------------------------------------------
 
 function ProjectCard({ project, tasks, today }: { project: Project; tasks: Task[]; today: Date }) {
+  const { Colors, styles } = useTheme(makeStyles);
   const meta = DOMAIN_META[project.domain];
   const { done, total } = projectProgress(project.id, tasks);
   const due = project.dueDate ? formatDueDate(parseDay(project.dueDate), today) : null;
@@ -104,6 +98,7 @@ function ProjectCard({ project, tasks, today }: { project: Project; tasks: Task[
 // ---------------------------------------------------------------------------
 
 export default function ProjectsScreen() {
+  const { Colors, styles } = useTheme(makeStyles);
   const [activeDomain, setActiveDomain] = useState<DomainFilter>("all");
   const [showCompleted, setShowCompleted] = useState(false);
   const stats = useFlowStats();
@@ -269,7 +264,8 @@ export default function ProjectsScreen() {
 // Styles
 // ---------------------------------------------------------------------------
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,

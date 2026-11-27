@@ -4,7 +4,8 @@
  */
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { Colors, FontFamily, FontSize, Spacing } from "@/src/constants/theme";
+import { FontFamily, FontSize, Spacing, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 
 type Props = {
   title: string;
@@ -12,6 +13,7 @@ type Props = {
 };
 
 export function SectionHeader({ title, right }: Props) {
+  const { styles } = useTheme(makeStyles);
   return (
     <View style={styles.row}>
       <Text style={styles.title} accessibilityRole="header">
@@ -22,7 +24,8 @@ export function SectionHeader({ title, right }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "baseline",

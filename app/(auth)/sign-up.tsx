@@ -23,15 +23,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, Link } from "expo-router";
-import {
-  Colors,
-  FontFamily,
-  FontSize,
-  Spacing,
-  Radius,
-  Shadows,
-  TextStyles,
-} from "@/src/constants/theme";
+import { FontFamily, FontSize, Spacing, Radius, Shadows, TextStyles, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { signUpWithEmail } from "@/src/lib/supabase";
 
 // ---------------------------------------------------------------------------
@@ -50,7 +43,7 @@ function getPasswordStrength(password: string): number {
 }
 
 const STRENGTH_LABELS = ["", "Weak", "Fair", "Good", "Strong", "Excellent"];
-const STRENGTH_COLORS = [
+const strengthColors = (Colors: Palette) => [
   Colors.chartGrid,
   Colors.error,
   Colors.warning,
@@ -60,9 +53,10 @@ const STRENGTH_COLORS = [
 ];
 
 function PasswordStrengthBar({ password }: { password: string }) {
+  const { Colors } = useTheme();
   const strength = getPasswordStrength(password);
   if (!password) return null;
-  const color = STRENGTH_COLORS[strength];
+  const color = strengthColors(Colors)[strength];
   const label = STRENGTH_LABELS[strength];
   return (
     <View style={strengthStyles.container}>
@@ -112,6 +106,7 @@ const strengthStyles = StyleSheet.create({
 // ---------------------------------------------------------------------------
 
 export default function SignUpScreen() {
+  const { Colors, styles } = useTheme(makeStyles);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -319,7 +314,8 @@ export default function SignUpScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,

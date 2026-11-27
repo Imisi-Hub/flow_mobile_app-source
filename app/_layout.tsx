@@ -17,8 +17,11 @@ import {
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
 } from "@expo-google-fonts/plus-jakarta-sans";
-import { View, ActivityIndicator, StyleSheet } from "react-native";
-import { Colors, FontFamily, FontSize } from "@/src/constants/theme";
+import { View, ActivityIndicator, StyleSheet, Appearance } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import * as SystemUI from "expo-system-ui";
+import { FontFamily, FontSize, Palettes, type Palette } from "@/src/constants/theme";
+import { ThemeProvider, useTheme } from "@/src/features/theme/ThemeProvider";
 import { initializeDatabase } from "@/src/lib/sqlite";
 import { AuthProvider } from "@/src/features/auth/AuthProvider";
 import { SyncProvider } from "@/src/features/sync/SyncProvider";
@@ -61,18 +64,24 @@ onlineManager.setEventListener((setOnline) => {
   });
 });
 
-// Shared header for modal screens (Settings, Task, Project)
-const modalOptions = {
-  headerShown: true,
-  headerStyle: { backgroundColor: Colors.background },
-  headerTintColor: Colors.textPrimary,
-  headerTitleStyle: {
-    fontFamily: FontFamily.headingSemiBold,
-    fontSize: FontSize.lg,
-  },
-  headerShadowVisible: false,
-  presentation: "modal",
-} as const;
+// Shared header for modal screens (Settings, Task, Project, ...)
+const modalOptions = (Colors: Palette) =>
+  ({
+    headerShown: true,
+    headerStyle: { backgroundColor: Colors.background },
+    headerTintColor: Colors.textPrimary,
+    headerTitleStyle: {
+      fontFamily: FontFamily.headingSemiBold,
+      fontSize: FontSize.lg,
+    },
+    headerShadowVisible: false,
+    contentStyle: { backgroundColor: Colors.background },
+    presentation: "modal",
+  }) as const;
+
+// Before the database is ready there is no stored theme choice yet, so the
+// splash follows the system setting.
+const bootPalette = Palettes[Appearance.getColorScheme() === "dark" ? "dark" : "light"];
 
 // ─── Root Layout ──────────────────────────────────────────────────────────────
 
@@ -88,7 +97,7 @@ export default function RootLayout() {
     PlusJakartaSans_700Bold,
   });
 
-  // Local SQLite must be migrated before any screen queries it
+  // Local SQLite must be migrated before any screen (or the theme) reads it
   const [dbReady, setDbReady] = useState(false);
   useEffect(() => {
     initializeDatabase()
@@ -101,28 +110,47 @@ export default function RootLayout() {
   // Hold rendering until fonts and the database are ready
   if (!fontsLoaded || !dbReady) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.primary} />
+      <View style={[bootStyles.loading, { backgroundColor: bootPalette.background }]}>
+        <ActivityIndicator size="large" color={bootPalette.primary} />
       </View>
     );
   }
 
   return (
-    <GestureHandlerRootView style={styles.root}>
+    <GestureHandlerRootView style={bootStyles.root}>
+      <ThemeProvider>
+        <AppShell />
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function AppShell() {
+  const { Colors, scheme, styles } = useTheme(makeStyles);
+  const modal = modalOptions(Colors);
+
+  // Window background behind screens and the keyboard follows the theme
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(Colors.background).catch(() => {});
+  }, [Colors.background]);
+
+  return (
+    <View style={styles.root}>
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <AppLock>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
           <SyncProvider>
           <TourProvider>
-            <Stack screenOptions={{ headerShown: false }}>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.background } }}>
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-              <Stack.Screen name="settings" options={{ ...modalOptions, title: "Settings" }} />
-              <Stack.Screen name="task-editor" options={{ ...modalOptions, title: "Task" }} />
-              <Stack.Screen name="project-editor" options={{ ...modalOptions, title: "Project" }} />
-              <Stack.Screen name="profile" options={{ ...modalOptions, title: "Profile" }} />
+              <Stack.Screen name="settings" options={{ ...modal, title: "Settings" }} />
+              <Stack.Screen name="task-editor" options={{ ...modal, title: "Task" }} />
+              <Stack.Screen name="project-editor" options={{ ...modal, title: "Project" }} />
+              <Stack.Screen name="profile" options={{ ...modal, title: "Profile" }} />
             </Stack>
           </TourProvider>
           </SyncProvider>
@@ -130,19 +158,19 @@ export default function RootLayout() {
         </QueryClientProvider>
       </SafeAreaProvider>
       </AppLock>
-    </GestureHandlerRootView>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: Colors.background,
-  },
+const bootStyles = StyleSheet.create({
+  root: { flex: 1 },
+  loading: { flex: 1, justifyContent: "center", alignItems: "center" },
 });
+
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: Colors.background,
+    },
+  });

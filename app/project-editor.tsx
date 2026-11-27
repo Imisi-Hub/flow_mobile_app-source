@@ -6,7 +6,8 @@
 import React, { useState } from "react";
 import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Alert } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Colors, FontFamily, FontSize, Radius, Spacing, Shadows } from "@/src/constants/theme";
+import { FontFamily, FontSize, Radius, Spacing, Shadows, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { DOMAIN_META } from "@/src/constants/taxonomy";
 import { ChipGroup, ChipOption } from "@/src/components/ChipGroup";
 import { ScreenLoader } from "@/src/components/ScreenLoader";
@@ -28,6 +29,7 @@ export default function ProjectEditorScreen() {
 type Stats = NonNullable<ReturnType<typeof useFlowStats>>;
 
 function ProjectForm({ stats, existing }: { stats: Stats; existing?: Stats["projects"][number] }) {
+  const { Colors, styles } = useTheme(makeStyles);
   const today = stats.today;
   const domainOf = domainKeyResolver(stats.domains);
 
@@ -128,7 +130,8 @@ function ProjectForm({ stats, existing }: { stats: Stats; existing?: Stats["proj
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.background },
   scroll: { padding: Spacing.xl, gap: Spacing.xl },
   nameInput: {

@@ -8,7 +8,8 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import Svg, { Circle } from "react-native-svg";
-import { Colors, FontFamily, FontSize } from "@/src/constants/theme";
+import { FontFamily, FontSize, Colors, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 
 type Props = {
   size: number;
@@ -37,6 +38,7 @@ export function ProgressRing({
   sublabelColor = Colors.textTertiary,
   accessibilityLabel,
 }: Props) {
+  const { styles } = useTheme(makeStyles);
   const clamped = Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -92,7 +94,8 @@ export function ProgressRing({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   center: {
     alignItems: "center",
     gap: 2,

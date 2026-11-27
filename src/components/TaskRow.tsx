@@ -12,7 +12,8 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
 } from "react-native-reanimated";
-import { Colors, FontFamily, FontSize, Spacing, Radius, Animation } from "@/src/constants/theme";
+import { FontFamily, FontSize, Spacing, Radius, Animation, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { DOMAIN_META, QUADRANT_META } from "@/src/constants/taxonomy";
 import type { Task } from "@/src/data/model";
 import { QuadrantTag } from "./QuadrantTag";
@@ -29,6 +30,7 @@ type Props = {
 export const CHECKBOX_SIZE = 24;
 
 export function TaskRow({ task, onToggle, meta, onEdit }: Props) {
+  const { Colors, styles } = useTheme(makeStyles);
   const domain = DOMAIN_META[task.domain];
   const scale = useSharedValue(1);
 
@@ -98,10 +100,12 @@ export function TaskRow({ task, onToggle, meta, onEdit }: Props) {
 
 /** Hairline divider aligned past the checkbox. */
 export function TaskDivider() {
+  const { styles } = useTheme(makeStyles);
   return <View style={styles.divider} />;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",

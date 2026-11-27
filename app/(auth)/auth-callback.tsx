@@ -9,9 +9,10 @@ import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator } from "react-native";
 import { AuthScreen, AuthLink } from "@/src/features/auth/AuthForm";
 import { supabase } from "@/src/lib/supabase";
-import { Colors } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 
 export default function AuthCallbackScreen() {
+  const { Colors } = useTheme();
   const params = useLocalSearchParams<{
     code?: string;
     next?: string;

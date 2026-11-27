@@ -24,15 +24,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import {
-  Colors,
-  FontFamily,
-  FontSize,
-  Spacing,
-  Radius,
-  Shadows,
-  TextStyles,
-} from "@/src/constants/theme";
+import { FontFamily, FontSize, Spacing, Radius, Shadows, TextStyles, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { deleteMyAccount, signOut } from "@/src/lib/supabase";
 import { useFlowStats } from "@/src/data/queries";
 import { hasAnyTasks, loadDemoData } from "@/src/data/demoSeed";
@@ -45,6 +38,11 @@ import { useSync } from "@/src/features/sync/SyncProvider";
 import { useTour } from "@/src/features/tour/ProductTour";
 import { countDirty } from "@/src/features/sync/engine";
 import { pluralize } from "@/src/lib/dates";
+import Constants from "expo-constants";
+import type { ThemePreference } from "@/src/features/theme/ThemeProvider";
+
+const APP_VERSION = Constants.expoConfig?.version ?? "0.1.0";
+const THEME_LABELS: Record<ThemePreference, string> = { system: "System", light: "Light", dark: "Dark" };
 
 // ---------------------------------------------------------------------------
 // Types
@@ -75,6 +73,7 @@ function SettingsSection({
   title: string;
   rows: SettingsRow[];
 }) {
+  const { styles } = useTheme(makeStyles);
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -91,6 +90,7 @@ function SettingsSection({
 }
 
 function SettingsRowItem({ row }: { row: SettingsRow }) {
+  const { Colors, styles } = useTheme(makeStyles);
   const iconBg = row.destructive
     ? Colors.error + "18"
     : row.color
@@ -143,6 +143,7 @@ function SettingsRowItem({ row }: { row: SettingsRow }) {
 // ---------------------------------------------------------------------------
 
 export default function SettingsScreen() {
+  const { Colors, styles, preference: themePreference, setPreference: setThemePreference } = useTheme(makeStyles);
   const stats = useFlowStats();
   const auth = useAuth();
   const signedIn = auth.status === "signedIn";
@@ -293,6 +294,28 @@ export default function SettingsScreen() {
           sublabel: "Your name",
           trailing: "chevron",
           onPress: () => router.push("/profile"),
+        },
+      ],
+    },
+    {
+      title: "Appearance",
+      rows: [
+        {
+          id: "theme",
+          icon: "contrast-outline",
+          label: "Theme",
+          sublabel: "System follows your phone's light or dark mode",
+          trailing: "value",
+          valueText: THEME_LABELS[themePreference],
+          onPress: () =>
+            Alert.alert(
+              "Theme",
+              undefined,
+              (Object.keys(THEME_LABELS) as ThemePreference[]).map((p) => ({
+                text: THEME_LABELS[p],
+                onPress: () => setThemePreference(p),
+              }))
+            ),
         },
       ],
     },
@@ -478,6 +501,9 @@ export default function SettingsScreen() {
           <TouchableOpacity
             id="settings-edit-profile"
             style={styles.profileEditButton}
+            onPress={() => router.push(signedIn ? "/profile" : "/(auth)/sign-in")}
+            accessibilityRole="button"
+            accessibilityLabel={signedIn ? "Edit profile" : "Sign in"}
             activeOpacity={0.8}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
@@ -495,7 +521,7 @@ export default function SettingsScreen() {
         ))}
 
         {/* ── Version footer ── */}
-        <Text style={styles.versionText}>Flow v1.0.0</Text>
+        <Text style={styles.versionText}>Flow v{APP_VERSION}</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -505,7 +531,8 @@ export default function SettingsScreen() {
 // Styles
 // ---------------------------------------------------------------------------
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,

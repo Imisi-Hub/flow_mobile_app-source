@@ -28,15 +28,8 @@ import Animated, {
   withSequence,
   cancelAnimation,
 } from "react-native-reanimated";
-import {
-  Colors,
-  FontFamily,
-  FontSize,
-  Spacing,
-  Radius,
-  Shadows,
-  Animation,
-} from "@/src/constants/theme";
+import { FontFamily, FontSize, Spacing, Radius, Shadows, Animation, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { ProgressRing } from "@/src/components/ProgressRing";
 import { QuadrantTag } from "@/src/components/QuadrantTag";
 import { useTabBarHeight } from "@/src/hooks/useTabBarHeight";
@@ -93,6 +86,7 @@ function AmbientToggle({
   onPress: () => void;
   id: string;
 }) {
+  const { Colors, styles } = useTheme(makeStyles);
   return (
     <TouchableOpacity
       id={id}
@@ -127,6 +121,7 @@ function AmbientToggle({
 // ---------------------------------------------------------------------------
 
 export default function FocusScreen() {
+  const { Colors, styles } = useTheme(makeStyles);
   // Quiet alerts: the session-end notification arrives without sound
   const [silentAlerts, setSilentAlerts] = useState(() => getKv("focus.silent") === "1");
   const timer = useFocusTimer(preferences.sessionMinutes(), { silent: silentAlerts });
@@ -374,7 +369,8 @@ export default function FocusScreen() {
 // Styles -- dark terracotta atmosphere for focus mode
 // ---------------------------------------------------------------------------
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.focusDark,

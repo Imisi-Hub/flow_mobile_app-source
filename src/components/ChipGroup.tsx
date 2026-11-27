@@ -5,7 +5,8 @@
  */
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
-import { Colors, FontFamily, FontSize, Radius, Spacing } from "@/src/constants/theme";
+import { FontFamily, FontSize, Radius, Spacing, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 
 export type ChipOption<T extends string> = {
   value: T;
@@ -27,6 +28,7 @@ type Props<T extends string> = {
 };
 
 export function ChipGroup<T extends string>({ label, options, value, onChange }: Props<T>) {
+  const { Colors, styles } = useTheme(makeStyles);
   return (
     <View style={styles.group} accessibilityRole="radiogroup" accessibilityLabel={label}>
       <Text style={styles.label}>{label.toUpperCase()}</Text>
@@ -68,7 +70,8 @@ export function ChipGroup<T extends string>({ label, options, value, onChange }:
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   group: {
     gap: Spacing.sm,
   },

@@ -8,7 +8,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Ionicons } from "@expo/vector-icons";
-import { Colors, FontFamily, FontSize, Radius, Spacing } from "@/src/constants/theme";
+import { FontFamily, FontSize, Radius, Spacing, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { preferences } from "@/src/features/settings/preferences";
 
 const RELOCK_AFTER_MS = 30_000;
@@ -31,6 +32,7 @@ export async function authenticate(prompt = "Unlock Flow"): Promise<boolean> {
 }
 
 export function AppLock({ children }: { children: React.ReactNode }) {
+  const { Colors, styles } = useTheme(makeStyles);
   const [locked, setLocked] = useState(() => preferences.biometricLock());
   const backgroundedAt = useRef<number | null>(null);
 
@@ -79,7 +81,8 @@ export function AppLock({ children }: { children: React.ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   root: { flex: 1 },
   overlay: {
     ...StyleSheet.absoluteFill,

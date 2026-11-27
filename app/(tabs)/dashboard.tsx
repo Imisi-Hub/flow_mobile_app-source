@@ -27,14 +27,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import {
-  Colors,
-  FontFamily,
-  FontSize,
-  Spacing,
-  Radius,
-  Shadows,
-} from "@/src/constants/theme";
+import { FontFamily, FontSize, Spacing, Radius, Shadows, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { DOMAINS, DOMAIN_META, Domain } from "@/src/constants/taxonomy";
 import { WeeklyBarChart } from "@/src/components/WeeklyBarChart";
 import { TaskRow, TaskDivider } from "@/src/components/TaskRow";
@@ -57,6 +51,7 @@ const editTask = (task: Task) => router.push({ pathname: "/task-editor", params:
 // ---------------------------------------------------------------------------
 
 function DomainSection({ domain, tasks }: { domain: Domain; tasks: Task[] }) {
+  const { styles } = useTheme(makeStyles);
   const meta = DOMAIN_META[domain];
   const done = tasks.filter((t) => t.done).length;
 
@@ -89,6 +84,7 @@ function DomainSection({ domain, tasks }: { domain: Domain; tasks: Task[] }) {
 // ---------------------------------------------------------------------------
 
 function HydrationPrompt({ count, goal }: { count: number; goal: number }) {
+  const { Colors, styles } = useTheme(makeStyles);
   return (
     <View style={styles.hydrationCard}>
       <View style={styles.hydrationIconWrap}>
@@ -118,6 +114,7 @@ function HydrationPrompt({ count, goal }: { count: number; goal: number }) {
 // ---------------------------------------------------------------------------
 
 export default function DashboardScreen() {
+  const { Colors, styles } = useTheme(makeStyles);
   const stats = useFlowStats();
   const auth = useAuth();
   const { contentPaddingBottom } = useTabBarHeight();
@@ -241,7 +238,8 @@ export default function DashboardScreen() {
 // Styles
 // ---------------------------------------------------------------------------
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,

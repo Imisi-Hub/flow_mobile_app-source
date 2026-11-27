@@ -9,9 +9,11 @@ import { router } from "expo-router";
 import { AuthField, AuthButton } from "@/src/features/auth/AuthForm";
 import { useAuth } from "@/src/features/auth/AuthProvider";
 import { supabase } from "@/src/lib/supabase";
-import { Colors, FontFamily, FontSize, Spacing } from "@/src/constants/theme";
+import { FontFamily, FontSize, Spacing, type Palette } from "@/src/constants/theme";
+import { useTheme } from "@/src/features/theme/ThemeProvider";
 
 export default function ProfileScreen() {
+  const { styles } = useTheme(makeStyles);
   const auth = useAuth();
   const [name, setName] = useState(auth.status === "signedIn" ? auth.displayName : "");
   const [saving, setSaving] = useState(false);
@@ -59,7 +61,8 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (Colors: Palette) =>
+  StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: Colors.background,
