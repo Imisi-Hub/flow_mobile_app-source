@@ -9,7 +9,8 @@
  *   - Completion is stored on the device (kv), so it never nags twice.
  */
 import React, { createContext, useCallback, useContext, useState } from "react";
-import { Modal, View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
+import { Modal, View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { showToast } from "@/src/components/Toast";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -182,7 +183,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
                     onPress={() => {
                       loadDemoData();
                       finish();
-                      Alert.alert("Demo data loaded", "Explore Today, Projects and Insights.");
+                      showToast("Demo data loaded · explore Today, Projects and Insights");
                     }}
                     accessibilityRole="button"
                   >

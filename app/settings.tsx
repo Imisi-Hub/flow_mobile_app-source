@@ -21,7 +21,7 @@ import {
   Switch,
   Alert,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { FontFamily, FontSize, Spacing, Radius, Shadows, TextStyles, type Palette } from "@/src/constants/theme";
@@ -40,6 +40,8 @@ import { countDirty } from "@/src/features/sync/engine";
 import { pluralize } from "@/src/lib/dates";
 import Constants from "expo-constants";
 import type { ThemePreference } from "@/src/features/theme/ThemeProvider";
+import { showToast } from "@/src/components/Toast";
+import { OptionSheet } from "@/src/components/Sheet";
 
 const APP_VERSION = Constants.expoConfig?.version ?? "0.1.0";
 const THEME_LABELS: Record<ThemePreference, string> = { system: "System", light: "Light", dark: "Dark" };
@@ -153,19 +155,15 @@ export default function SettingsScreen() {
   const [dailySpark, setDailySpark] = useState(preferences.dailySpark);
   const [biometrics, setBiometrics] = useState(preferences.biometricLock);
   const [sessionMinutes, setSessionMinutes] = useState(preferences.sessionMinutes);
+  const [sheet, setSheet] = useState<null | "theme" | "session">(null);
+  const insets = useSafeAreaInsets();
 
   const permissionDenied = async () => {
     if (!(await notificationsSupported())) {
-      Alert.alert(
-        "Not available here",
-        "Reminders need the installed Flow app. Expo Go on Android doesn't include notification support."
-      );
+      showToast({ tone: "info", message: "Reminders need the installed Flow app (not Expo Go)." });
       return;
     }
-    Alert.alert(
-      "Notifications are off",
-      "Allow notifications for Flow in your phone's settings to get reminders."
-    );
+    showToast({ tone: "info", message: "Allow notifications for Flow in your phone's settings." });
   };
 
   async function toggleFocusReminder(on: boolean) {
@@ -181,7 +179,7 @@ export default function SettingsScreen() {
   async function toggleBiometrics(on: boolean) {
     if (on) {
       if (!(await canUseBiometrics())) {
-        Alert.alert("Not available", "Set up a fingerprint or face unlock on this device first.");
+        showToast({ tone: "info", message: "Set up a fingerprint or face unlock on this phone first." });
         return;
       }
       // Confirm it works before relying on it
@@ -189,20 +187,13 @@ export default function SettingsScreen() {
     }
     preferences.setBiometricLock(on);
     setBiometrics(on);
+    showToast(on ? "Biometric lock on" : "Biometric lock off");
   }
 
-  function chooseSessionLength() {
-    Alert.alert(
-      "Default session length",
-      "Used when you open Focus with no session running.",
-      SESSION_LENGTHS.map((m) => ({
-        text: `${m} min`,
-        onPress: () => {
-          preferences.setSessionMinutes(m);
-          setSessionMinutes(m);
-        },
-      }))
-    );
+  function chooseSessionLength(m: number) {
+    preferences.setSessionMinutes(m);
+    setSessionMinutes(m);
+    showToast(`New sessions start at ${m} minutes`);
   }
 
   async function doSignOut() {
@@ -210,7 +201,7 @@ export default function SettingsScreen() {
       // Guest-first: signing out keeps you in the app, local-only
       await signOut();
     } catch {
-      Alert.alert("Error", "Failed to sign out. Please try again.");
+      showToast({ tone: "error", message: "Couldn't sign out. Check your connection and try again." });
     }
   }
 
@@ -254,9 +245,9 @@ export default function SettingsScreen() {
           onPress: async () => {
             try {
               await deleteMyAccount();
-              Alert.alert("Account deleted", "Your account and synced data are gone.");
+              showToast("Account deleted · your synced data is gone");
             } catch (err: unknown) {
-              Alert.alert("Couldn't delete account", err instanceof Error ? err.message : "Please try again.");
+              showToast({ tone: "error", message: err instanceof Error ? err.message : "Couldn't delete the account. Try again." });
             }
           },
         },
@@ -307,15 +298,7 @@ export default function SettingsScreen() {
           sublabel: "System follows your phone's light or dark mode",
           trailing: "value",
           valueText: THEME_LABELS[themePreference],
-          onPress: () =>
-            Alert.alert(
-              "Theme",
-              undefined,
-              (Object.keys(THEME_LABELS) as ThemePreference[]).map((p) => ({
-                text: THEME_LABELS[p],
-                onPress: () => setThemePreference(p),
-              }))
-            ),
+          onPress: () => setSheet("theme"),
         },
       ],
     },
@@ -328,7 +311,7 @@ export default function SettingsScreen() {
           label: "Default session length",
           trailing: "value",
           valueText: `${sessionMinutes} min`,
-          onPress: chooseSessionLength,
+          onPress: () => setSheet("session"),
         },
       ],
     },
@@ -387,11 +370,11 @@ export default function SettingsScreen() {
           trailing: "chevron",
           onPress: () => {
             if (hasAnyTasks()) {
-              Alert.alert("Already has data", "Demo data can only be loaded into an empty app.");
+              showToast({ tone: "info", message: "Demo data only loads into an empty app" });
               return;
             }
             loadDemoData();
-            Alert.alert("Demo data loaded", "Explore Today, Projects and Insights.");
+            showToast("Demo data loaded · explore Today, Projects and Insights");
           },
         },
         {
@@ -401,7 +384,7 @@ export default function SettingsScreen() {
           sublabel: "Download all tasks and sessions",
           trailing: "chevron",
           onPress: () => {
-            shareExport().catch(() => Alert.alert("Export failed", "Please try again."));
+            shareExport().catch(() => showToast({ tone: "error", message: "Export failed. Try again." }));
           },
         },
       ],
@@ -457,7 +440,7 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + Spacing.section }]}
         showsVerticalScrollIndicator={false}
       >
         {/* ── Profile card -- warm, editorial ── */}
@@ -519,6 +502,27 @@ export default function SettingsScreen() {
             rows={section.rows}
           />
         ))}
+
+        <OptionSheet
+          visible={sheet === "theme"}
+          title="Theme"
+          selected={themePreference}
+          options={[
+            { value: "system", label: "System", description: "Match your phone", icon: "phone-portrait-outline" },
+            { value: "light", label: "Light", description: "Warm cream", icon: "sunny-outline" },
+            { value: "dark", label: "Dark", description: "Easy on the eyes at night", icon: "moon-outline" },
+          ]}
+          onSelect={(p: ThemePreference) => setThemePreference(p)}
+          onClose={() => setSheet(null)}
+        />
+        <OptionSheet
+          visible={sheet === "session"}
+          title="Default session length"
+          selected={String(sessionMinutes)}
+          options={SESSION_LENGTHS.map((m) => ({ value: String(m), label: `${m} minutes` }))}
+          onSelect={(v) => chooseSessionLength(Number(v))}
+          onClose={() => setSheet(null)}
+        />
 
         {/* ── Version footer ── */}
         <Text style={styles.versionText}>Flow v{APP_VERSION}</Text>

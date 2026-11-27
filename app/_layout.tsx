@@ -27,6 +27,7 @@ import { AuthProvider } from "@/src/features/auth/AuthProvider";
 import { SyncProvider } from "@/src/features/sync/SyncProvider";
 import { AppLock } from "@/src/features/security/AppLock";
 import { TourProvider } from "@/src/features/tour/ProductTour";
+import { ToastHost } from "@/src/components/Toast";
 
 // ─── TanStack Query Client ────────────────────────────────────────────────────
 //
@@ -152,6 +153,7 @@ function AppShell() {
               <Stack.Screen name="project-editor" options={{ ...modal, title: "Project" }} />
               <Stack.Screen name="profile" options={{ ...modal, title: "Profile" }} />
             </Stack>
+            <ToastHost />
           </TourProvider>
           </SyncProvider>
           </AuthProvider>
