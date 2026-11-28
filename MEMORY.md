@@ -192,6 +192,7 @@ Because Apple strictly blocks downloading standalone `.apk` or unsigned `.ipa` f
 | **2026-11-25** | Claude Code | `docs(memory)` — Pages was unpublished when the repo was briefly made private (Free plan); re-enabled from `gh-pages` (deployment succeeded). Gotcha documented. | `MEMORY.md` |
 | **2026-11-26** | Claude Code | `docs(pages)` — Added the raw.githack mirror for networks that block github.io; the pages now link each other by `index.html`. | `gh-pages:index.html`, `gh-pages:demo/index.html`, `MEMORY.md` |
 | **2026-11-28** | Claude Code | `chore(repo)` — Code repo renamed to `flow_mobile_app-source` and made **private**. New public repo `flow_mobile_app` holds only `gh-pages`, so the github.io and raw.githack links are unchanged. Token removed from the `origin` URL. README clone URL updated. | `README.md`, `MEMORY.md` |
+| **2026-11-28** | Claude Code | `chore(repo)` — Deleted the stale `gh-pages` branch from the private `flow_mobile_app-source`. Its content was identical to the public repo's `gh-pages`, which is now the only copy. | `MEMORY.md` |
 
 ---
 
