@@ -5,7 +5,7 @@
  */
 import { Domain, Quadrant, QUADRANT_META } from "@/src/constants/taxonomy";
 import { dateKey } from "@/src/lib/dates";
-import type { DomainRecord, ProjectRecord, TaskRecord } from "./types";
+import type { ChecklistItem, DomainRecord, ProjectRecord, TaskRecord } from "./types";
 
 export type Task = {
   id: string;
@@ -16,8 +16,13 @@ export type Task = {
   done: boolean;
   /** Completed on today's local date. */
   doneToday: boolean;
-  /** Shows on Today: planned for today, or carried over from an earlier day. */
+  /** Shows on Today: planned for today (or finished today). */
   today: boolean;
+  /**
+   * Planned for an earlier day and still open. Not shown on Today silently --
+   * the morning triage asks what to do with it (do today / schedule / drop).
+   */
+  rolledOver: boolean;
   /** "HH:MM", 24h */
   time?: string;
   projectId?: string;
@@ -25,6 +30,11 @@ export type Task = {
   dueDate?: string;
   plannedFor?: string;
   completedAt?: string;
+  estimateMinutes?: number;
+  url?: string;
+  recurrence?: string;
+  checklist: ChecklistItem[];
+  milestone: boolean;
 };
 
 export type Project = {
@@ -61,15 +71,34 @@ export function toTask(r: TaskRecord, domainOf: (id: string | null) => Domain, t
     quadrant: r.quadrant,
     done,
     doneToday,
-    // Carry unfinished planned tasks forward; finished ones stay on their day
-    today: !!planned && (planned === todayKey || (planned < todayKey && !done) || doneToday),
+    today: (!!planned && planned === todayKey) || doneToday,
+    rolledOver: !!planned && planned < todayKey && !done,
     time: r.planned_time ?? undefined,
     projectId: r.project_id ?? undefined,
     notes: r.notes ?? undefined,
     dueDate: r.due_date ?? undefined,
     plannedFor: planned ?? undefined,
     completedAt: r.completed_at ?? undefined,
+    estimateMinutes: r.estimate_minutes ?? undefined,
+    url: r.url ?? undefined,
+    recurrence: r.recurrence ?? undefined,
+    checklist: parseChecklist(r.checklist),
+    milestone: r.milestone === 1,
   };
+}
+
+export function parseChecklist(raw: string | null): ChecklistItem[] {
+  if (!raw) return [];
+  try {
+    const items = JSON.parse(raw);
+    return Array.isArray(items)
+      ? items
+          .filter((i) => i && typeof i.title === "string")
+          .map((i) => ({ id: String(i.id ?? i.title), title: i.title, done: !!i.done }))
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 export function toProject(r: ProjectRecord, domainOf: (id: string | null) => Domain): Project {

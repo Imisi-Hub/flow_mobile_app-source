@@ -108,3 +108,13 @@ export function greetingFor(date: Date = new Date()): string {
   if (hour < 17) return "Good afternoon";
   return "Good evening";
 }
+
+/** "Today", "Tomorrow", "Fri 4 Dec" */
+export function formatDayLabel(day: string, today = new Date()): string {
+  const d = parseDay(day);
+  const t = dateKey(today);
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  if (day === t) return "Today";
+  if (day === dateKey(tomorrow)) return "Tomorrow";
+  return `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${formatShortDate(d, today)}`;
+}

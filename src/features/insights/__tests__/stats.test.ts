@@ -25,6 +25,9 @@ function task(p: Partial<Task> = {}): Task {
     done: false,
     doneToday: false,
     today: false,
+    rolledOver: false,
+    checklist: [],
+    milestone: false,
     ...p,
   };
 }

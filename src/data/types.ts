@@ -45,7 +45,16 @@ export type TaskRecord = SyncFields & {
   completed_at: string | null;
   encrypted_content: string | null;
   encryption_iv: string | null;
+  estimate_minutes: number | null;
+  url: string | null;
+  /** RRULE body without DTSTART, e.g. "FREQ=WEEKLY;BYDAY=MO" */
+  recurrence: string | null;
+  /** JSON text of ChecklistItem[] */
+  checklist: string | null;
+  milestone: 0 | 1;
 };
+
+export type ChecklistItem = { id: string; title: string; done: boolean };
 
 export type FocusSessionRecord = SyncFields & {
   id: string;
@@ -58,7 +67,7 @@ export type FocusSessionRecord = SyncFields & {
   notes: string | null;
 };
 
-export type HealthMetric = "water_glasses" | "steps";
+export type HealthMetric = "water_glasses" | "steps" | "energy";
 
 export type HealthLogRecord = SyncFields & {
   id: string;

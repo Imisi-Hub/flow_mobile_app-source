@@ -13,11 +13,13 @@ const LOCAL_ONLY = ["dirty", "server_updated_at"];
 /** SQLite stores booleans as 0/1. */
 const BOOLEAN_COLUMNS: Partial<Record<SyncedTable, string[]>> = {
   domains: ["is_default"],
+  tasks: ["milestone"],
   focus_sessions: ["interrupted"],
 };
 
 /** Columns stored as JSON text locally, jsonb remotely. */
 const JSON_COLUMNS: Partial<Record<SyncedTable, string[]>> = {
+  tasks: ["checklist"],
   achievements: ["metadata"],
 };
 

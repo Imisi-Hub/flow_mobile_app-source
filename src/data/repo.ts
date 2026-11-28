@@ -9,8 +9,10 @@
 import { randomUUID } from "expo-crypto";
 import { db, LOCAL_OWNER } from "@/src/lib/sqlite";
 import type { Quadrant } from "@/src/constants/taxonomy";
-import { dateKey } from "@/src/lib/dates";
+import { addDays, dateKey } from "@/src/lib/dates";
+import { nextOccurrence } from "@/src/lib/recurrence";
 import type {
+  ChecklistItem,
   DomainRecord,
   FocusSessionRecord,
   HealthLogRecord,
@@ -146,14 +148,31 @@ export type TaskInput = {
   due_date?: string | null;
   planned_for?: string | null;
   planned_time?: string | null;
+  estimate_minutes?: number | null;
+  url?: string | null;
+  recurrence?: string | null;
+  checklist?: ChecklistItem[] | null;
+  milestone?: boolean;
 };
+
+/** SQLite column values for the optional task fields. */
+function taskColumns(input: Partial<TaskInput>): Record<string, string | number | null | undefined> {
+  const { checklist, milestone, ...rest } = input;
+  return {
+    ...rest,
+    checklist: checklist === undefined ? undefined : checklist && checklist.length ? JSON.stringify(checklist) : null,
+    milestone: milestone === undefined ? undefined : milestone ? 1 : 0,
+  };
+}
 
 export function createTask(input: TaskInput): string {
   const id = randomUUID();
+  const cols = taskColumns(input);
   db.runSync(
     `INSERT INTO tasks (id, user_id, domain_id, project_id, title, notes, quadrant,
-                        due_date, planned_for, planned_time, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        due_date, planned_for, planned_time, estimate_minutes, url,
+                        recurrence, checklist, milestone, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       owner,
@@ -165,6 +184,11 @@ export function createTask(input: TaskInput): string {
       input.due_date ?? null,
       input.planned_for ?? null,
       input.planned_time ?? null,
+      cols.estimate_minutes ?? null,
+      cols.url ?? null,
+      cols.recurrence ?? null,
+      cols.checklist ?? null,
+      cols.milestone ?? 0,
       now(),
     ]
   );
@@ -173,15 +197,68 @@ export function createTask(input: TaskInput): string {
 }
 
 export function updateTask(id: string, patch: Partial<TaskInput>) {
-  updateRow("tasks", id, patch);
+  updateRow("tasks", id, taskColumns(patch));
 }
 
-export function setTaskDone(id: string, done: boolean) {
+/**
+ * Complete / reopen a task. Completing a repeating task also creates its next
+ * occurrence (fresh checklist) and returns that day, e.g. for a toast.
+ */
+export function setTaskDone(id: string, done: boolean): { nextDay: string | null } {
   const t = now();
-  db.runSync(
-    `UPDATE tasks SET status = ?, completed_at = ?, updated_at = ?, dirty = 1 WHERE id = ?`,
-    [done ? "completed" : "active", done ? t : null, t, id]
-  );
+  let nextDay: string | null = null;
+  db.withTransactionSync(() => {
+    db.runSync(
+      `UPDATE tasks SET status = ?, completed_at = ?, updated_at = ?, dirty = 1 WHERE id = ?`,
+      [done ? "completed" : "active", done ? t : null, t, id]
+    );
+    if (!done) return;
+    const row = db.getFirstSync<TaskRecord>("SELECT * FROM tasks WHERE id = ?", [id]);
+    if (!row?.recurrence) return;
+    const today = dateKey(new Date());
+    // From the later of its planned day and today, so a late finish doesn't
+    // queue up a backlog of missed repeats
+    const from = row.planned_for && row.planned_for > today ? row.planned_for : today;
+    nextDay = nextOccurrence(row.recurrence, from, row.planned_for ?? from);
+    if (!nextDay) return;
+    const checklist = row.checklist
+      ? JSON.stringify((JSON.parse(row.checklist) as ChecklistItem[]).map((c) => ({ ...c, done: false })))
+      : null;
+    db.runSync(
+      `INSERT INTO tasks (id, user_id, domain_id, project_id, title, notes, quadrant, planned_for,
+                          planned_time, estimate_minutes, url, recurrence, checklist, milestone, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        randomUUID(), row.user_id, row.domain_id, row.project_id, row.title, row.notes, row.quadrant, nextDay,
+        row.planned_time, row.estimate_minutes, row.url, row.recurrence, checklist, row.milestone, t,
+      ]
+    );
+    // The finished instance no longer repeats (reopening it won't fork again)
+    db.runSync("UPDATE tasks SET recurrence = NULL WHERE id = ?", [id]);
+  });
+  emitLocalChange();
+  return { nextDay };
+}
+
+/** Move a task to another day (null = someday) -- triage, swipe, snooze. */
+export function planTask(id: string, day: string | null) {
+  updateRow("tasks", id, { planned_for: day, ...(day ? {} : { planned_time: null }) });
+}
+
+/** Snooze to tomorrow. */
+export function snoozeTask(id: string) {
+  planTask(id, dateKey(addDays(new Date(), 1)));
+}
+
+export function toggleChecklistItem(task: { id: string; checklist: ChecklistItem[] }, itemId: string) {
+  updateTask(task.id, {
+    checklist: task.checklist.map((c) => (c.id === itemId ? { ...c, done: !c.done } : c)),
+  });
+}
+
+/** Restore a soft-deleted task (toast "Undo"). */
+export function restoreTask(id: string) {
+  db.runSync("UPDATE tasks SET deleted_at = NULL, updated_at = ?, dirty = 1 WHERE id = ?", [now(), id]);
   emitLocalChange();
 }
 

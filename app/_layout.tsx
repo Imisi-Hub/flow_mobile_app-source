@@ -152,6 +152,7 @@ function AppShell() {
               <Stack.Screen name="task-editor" options={{ ...modal, title: "Task" }} />
               <Stack.Screen name="project-editor" options={{ ...modal, title: "Project" }} />
               <Stack.Screen name="profile" options={{ ...modal, title: "Profile" }} />
+              <Stack.Screen name="project/[id]" options={{ ...modal, title: "Project" }} />
             </Stack>
             <ToastHost />
           </TourProvider>

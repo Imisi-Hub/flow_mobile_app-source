@@ -71,11 +71,12 @@ export function OptionSheet<T extends string>({
   options: SheetOption<T>[];
   selected?: T;
   onSelect: (value: T) => void;
-  onClose: () => void;
+  /** "select" after an option was chosen, "dismiss" for backdrop / back. */
+  onClose: (reason: "select" | "dismiss") => void;
 }) {
   const { Colors, styles } = useTheme(makeStyles);
   return (
-    <Sheet visible={visible} onClose={onClose} title={title}>
+    <Sheet visible={visible} onClose={() => onClose("dismiss")} title={title}>
       <View style={styles.options} accessibilityRole="radiogroup">
         {options.map((o) => {
           const active = o.value === selected;
@@ -87,8 +88,8 @@ export function OptionSheet<T extends string>({
               style={({ pressed }) => [styles.option, active && styles.optionActive, pressed && styles.optionPressed]}
               onPress={() => {
                 haptic.select();
-                onClose();
                 onSelect(o.value);
+                onClose("select");
               }}
               accessibilityRole="radio"
               accessibilityState={{ checked: active }}

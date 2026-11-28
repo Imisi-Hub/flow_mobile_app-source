@@ -121,6 +121,15 @@ const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   );
   `,
+  // v2 -- task depth: estimate, link, repeat rule, checklist, milestone flag
+  `
+  ALTER TABLE tasks ADD COLUMN estimate_minutes INTEGER;
+  ALTER TABLE tasks ADD COLUMN url TEXT;
+  ALTER TABLE tasks ADD COLUMN recurrence TEXT;
+  ALTER TABLE tasks ADD COLUMN checklist TEXT;
+  ALTER TABLE tasks ADD COLUMN milestone INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX tasks_project_idx ON tasks (project_id);
+  `,
 ];
 
 /** Tables that sync with Supabase, in foreign-key order (parents first). */

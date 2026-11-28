@@ -59,10 +59,10 @@ function ProjectCard({ project, tasks, today }: { project: Project; tasks: Task[
   return (
     <Pressable
       style={styles.projectCard}
-      onPress={() => router.push({ pathname: "/project-editor", params: { id: project.id } })}
+      onPress={() => router.push({ pathname: "/project/[id]", params: { id: project.id } })}
       android_ripple={{ color: Colors.borderLight }}
       accessibilityRole="button"
-      accessibilityHint="Opens the project editor"
+      accessibilityHint="Opens the project"
       accessibilityLabel={`${project.name}, ${meta.label}${due ? `, ${due.label}` : ""}, ${done} of ${total} tasks done`}
     >
       <View style={styles.projectCardTop}>

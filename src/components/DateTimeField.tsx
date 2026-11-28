@@ -12,7 +12,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { FontFamily, FontSize, Radius, Spacing, type Palette } from "@/src/constants/theme";
 import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { Sheet } from "./Sheet";
-import { dateKey, formatShortDate, parseDay } from "@/src/lib/dates";
+import { dateKey, formatDayLabel, parseDay } from "@/src/lib/dates";
+
+export { formatDayLabel };
 import { haptic } from "@/src/lib/haptics";
 
 type BaseProps = {
@@ -66,16 +68,6 @@ export function TimeField({
       onPick={(d) => onChange(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`)}
     />
   );
-}
-
-/** "Today", "Tomorrow", "Fri 4 Dec" */
-export function formatDayLabel(day: string, today = new Date()): string {
-  const d = parseDay(day);
-  const t = dateKey(today);
-  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-  if (day === t) return "Today";
-  if (day === dateKey(tomorrow)) return "Tomorrow";
-  return `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${formatShortDate(d, today)}`;
 }
 
 function PickerField({
