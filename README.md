@@ -1,6 +1,6 @@
 <div align="center">
 
-  <a href="https://github.com/Imisi-Hub/flow_mobile_app">
+  <a href="https://github.com/Imisi-Hub/flow_mobile_app-source">
     <img src="./assets/logo.png" alt="Flow Logo" width="120" style="border-radius: 24px;" />
   </a>
   <h1>FLOW</h1>
@@ -205,7 +205,7 @@ New sign-ups are provisioned by `handle_new_user()` (profile + three default dom
 
 ### 1. Install
 ```bash
-git clone https://github.com/Imisi-Hub/flow_mobile_app.git
+git clone https://github.com/Imisi-Hub/flow_mobile_app-source.git flow_mobile_app   # private: ask for access
 cd flow_mobile_app
 npm install        # .npmrc sets legacy-peer-deps=true
 ```
