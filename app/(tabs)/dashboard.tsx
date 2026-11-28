@@ -43,6 +43,7 @@ import { toggleTask } from "@/src/data/actions";
 import { incrementHealth } from "@/src/data/repo";
 import { ScreenLoader } from "@/src/components/ScreenLoader";
 import { DailySparkCard } from "@/src/features/daily-spark/DailySparkCard";
+import { CaptureButton, useQuickCapture } from "@/src/features/capture/QuickCapture";
 
 const editTask = (task: Task) => router.push({ pathname: "/task-editor", params: { id: task.id } });
 
@@ -114,6 +115,7 @@ function HydrationPrompt({ count, goal }: { count: number; goal: number }) {
 // ---------------------------------------------------------------------------
 
 export default function DashboardScreen() {
+  const capture = useQuickCapture();
   const { Colors, styles } = useTheme(makeStyles);
   const stats = useFlowStats();
   const auth = useAuth();
@@ -180,7 +182,7 @@ export default function DashboardScreen() {
         <TouchableOpacity
           id="dashboard-quick-add"
           style={styles.quickAdd}
-          onPress={() => router.push({ pathname: "/task-editor", params: { day: "today" } })}
+          onPress={() => capture.open()}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel="Add a task to today"
@@ -230,6 +232,7 @@ export default function DashboardScreen() {
           />
         </View>
       </ScrollView>
+      <CaptureButton />
     </SafeAreaView>
   );
 }

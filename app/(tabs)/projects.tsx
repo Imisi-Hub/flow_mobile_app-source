@@ -36,6 +36,7 @@ import { useFlowStats } from "@/src/data/queries";
 import { Project, Task, projectProgress } from "@/src/data/model";
 import { toggleTask } from "@/src/data/actions";
 import { ScreenLoader } from "@/src/components/ScreenLoader";
+import { CaptureButton } from "@/src/features/capture/QuickCapture";
 
 type DomainFilter = "all" | Domain;
 
@@ -256,6 +257,7 @@ export default function ProjectsScreen() {
           </>
         )}
       </ScrollView>
+      <CaptureButton />
     </SafeAreaView>
   );
 }

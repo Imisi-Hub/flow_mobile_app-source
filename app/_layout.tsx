@@ -28,6 +28,7 @@ import { SyncProvider } from "@/src/features/sync/SyncProvider";
 import { AppLock } from "@/src/features/security/AppLock";
 import { TourProvider } from "@/src/features/tour/ProductTour";
 import { ToastHost } from "@/src/components/Toast";
+import { QuickCaptureProvider } from "@/src/features/capture/QuickCapture";
 
 // ─── TanStack Query Client ────────────────────────────────────────────────────
 //
@@ -144,6 +145,7 @@ function AppShell() {
           <AuthProvider>
           <SyncProvider>
           <TourProvider>
+          <QuickCaptureProvider>
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.background } }}>
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -153,8 +155,10 @@ function AppShell() {
               <Stack.Screen name="project-editor" options={{ ...modal, title: "Project" }} />
               <Stack.Screen name="profile" options={{ ...modal, title: "Profile" }} />
               <Stack.Screen name="project/[id]" options={{ ...modal, title: "Project" }} />
+              <Stack.Screen name="brain-dump" options={{ ...modal, title: "Brain dump" }} />
             </Stack>
             <ToastHost />
+          </QuickCaptureProvider>
           </TourProvider>
           </SyncProvider>
           </AuthProvider>
