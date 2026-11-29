@@ -156,6 +156,7 @@ function AppShell() {
               <Stack.Screen name="profile" options={{ ...modal, title: "Profile" }} />
               <Stack.Screen name="project/[id]" options={{ ...modal, title: "Project" }} />
               <Stack.Screen name="brain-dump" options={{ ...modal, title: "Brain dump" }} />
+              <Stack.Screen name="triage" options={{ ...modal, title: "Triage" }} />
             </Stack>
             <ToastHost />
           </QuickCaptureProvider>

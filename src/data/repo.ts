@@ -330,6 +330,21 @@ export function incrementHealth(metric: HealthMetric, delta: number, day = dateK
   emitLocalChange();
 }
 
+/** Set today's (or `day`'s) value outright -- energy check-in, water fix-ups. */
+export function setHealthValue(metric: HealthMetric, value: number, day = dateKey(new Date())) {
+  db.runSync(
+    `INSERT INTO health_logs (id, user_id, day, metric, value, updated_at)
+     VALUES (?, ?, ?, ?, MAX(0, ?), ?)
+     ON CONFLICT (user_id, day, metric) DO UPDATE SET
+       value = MAX(0, excluded.value),
+       updated_at = excluded.updated_at,
+       deleted_at = NULL,
+       dirty = 1`,
+    [randomUUID(), owner, day, metric, value, now()]
+  );
+  emitLocalChange();
+}
+
 // ─── Generic helpers ──────────────────────────────────────────────────────────
 
 type EditableTable = "projects" | "tasks";

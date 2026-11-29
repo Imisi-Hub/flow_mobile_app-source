@@ -184,6 +184,9 @@ export function computeStats({ today, tasks, sessions, health }: StatsInput) {
     milestones,
     upNext,
     water: { count: healthToday("water_glasses"), goal: HEALTH_GOALS.water_glasses },
+    /** 1..5 from the morning check-in, 0 when not checked in yet. */
+    energyToday: healthToday("energy"),
+    rolledOver: tasks.filter((t) => t.rolledOver),
     steps: { count: healthToday("steps"), goal: HEALTH_GOALS.steps },
   };
 }

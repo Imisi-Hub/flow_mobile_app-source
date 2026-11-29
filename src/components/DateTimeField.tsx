@@ -13,9 +13,9 @@ import { FontFamily, FontSize, Radius, Spacing, type Palette } from "@/src/const
 import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { Sheet } from "./Sheet";
 import { dateKey, formatDayLabel, parseDay } from "@/src/lib/dates";
+import { haptic } from "@/src/lib/haptics";
 
 export { formatDayLabel };
-import { haptic } from "@/src/lib/haptics";
 
 type BaseProps = {
   id: string;

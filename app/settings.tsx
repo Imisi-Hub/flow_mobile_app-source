@@ -42,6 +42,8 @@ import Constants from "expo-constants";
 import type { ThemePreference } from "@/src/features/theme/ThemeProvider";
 import { showToast } from "@/src/components/Toast";
 import { OptionSheet } from "@/src/components/Sheet";
+import { requestCalendarAccess } from "@/src/lib/calendar";
+import { validate } from "@/src/lib/validation";
 
 const APP_VERSION = Constants.expoConfig?.version ?? "0.1.0";
 const THEME_LABELS: Record<ThemePreference, string> = { system: "System", light: "Light", dark: "Dark" };
@@ -155,7 +157,11 @@ export default function SettingsScreen() {
   const [dailySpark, setDailySpark] = useState(preferences.dailySpark);
   const [biometrics, setBiometrics] = useState(preferences.biometricLock);
   const [sessionMinutes, setSessionMinutes] = useState(preferences.sessionMinutes);
-  const [sheet, setSheet] = useState<null | "theme" | "session">(null);
+  const [sheet, setSheet] = useState<null | "theme" | "session" | "water" | "workday">(null);
+  const [waterGoal, setWaterGoal] = useState(preferences.waterGoal);
+  const [hydration, setHydration] = useState(preferences.hydrationReminders);
+  const [workdayEnd, setWorkdayEnd] = useState(preferences.workdayEnd);
+  const [calendarOn, setCalendarOn] = useState(preferences.calendar);
   const insets = useSafeAreaInsets();
 
   const permissionDenied = async () => {
@@ -174,6 +180,23 @@ export default function SettingsScreen() {
   async function toggleDailySpark(on: boolean) {
     if (await preferences.setDailySpark(on)) setDailySpark(on);
     else permissionDenied();
+  }
+
+  async function toggleHydration(on: boolean) {
+    if (await preferences.setHydrationReminders(on)) {
+      setHydration(on);
+      showToast(on ? "Water reminders at 10:30, 13:30 and 16:00" : "Water reminders off");
+    } else permissionDenied();
+  }
+
+  async function toggleCalendar(on: boolean) {
+    if (on && !(await requestCalendarAccess())) {
+      showToast({ tone: "info", message: "Allow calendar access in your phone's settings first." });
+      return;
+    }
+    preferences.setCalendar(on);
+    setCalendarOn(on);
+    showToast(on ? "Meetings will show on Today" : "Calendar hidden from Today");
   }
 
   async function toggleBiometrics(on: boolean) {
@@ -299,6 +322,46 @@ export default function SettingsScreen() {
           trailing: "value",
           valueText: THEME_LABELS[themePreference],
           onPress: () => setSheet("theme"),
+        },
+      ],
+    },
+    {
+      title: "Today",
+      rows: [
+        {
+          id: "water-goal",
+          icon: "water-outline",
+          label: "Daily water goal",
+          trailing: "value",
+          valueText: `${waterGoal} glasses`,
+          onPress: () => setSheet("water"),
+        },
+        {
+          id: "water-reminders",
+          icon: "alarm-outline",
+          label: "Water reminders",
+          sublabel: "10:30, 13:30 and 16:00",
+          trailing: "switch",
+          switchValue: hydration,
+          onSwitchChange: toggleHydration,
+        },
+        {
+          id: "workday-end",
+          icon: "moon-outline",
+          label: "Workday ends",
+          sublabel: "The capacity check plans up to this time",
+          trailing: "value",
+          valueText: workdayEnd,
+          onPress: () => setSheet("workday"),
+        },
+        {
+          id: "calendar",
+          icon: "calendar-outline",
+          label: "Show my calendar",
+          sublabel: "Meetings on the timeline and in the capacity check",
+          trailing: "switch",
+          switchValue: calendarOn,
+          onSwitchChange: toggleCalendar,
         },
       ],
     },
@@ -521,6 +584,32 @@ export default function SettingsScreen() {
           selected={String(sessionMinutes)}
           options={SESSION_LENGTHS.map((m) => ({ value: String(m), label: `${m} minutes` }))}
           onSelect={(v) => chooseSessionLength(Number(v))}
+          onClose={() => setSheet(null)}
+        />
+
+        <OptionSheet
+          visible={sheet === "water"}
+          title="Daily water goal"
+          selected={String(waterGoal)}
+          options={[4, 6, 8, 10, 12].map((g) => ({ value: String(g), label: `${g} glasses` }))}
+          onSelect={(v) => {
+            const r = validate.waterGoal(Number(v));
+            if (!r.ok) return;
+            preferences.setWaterGoal(r.value);
+            setWaterGoal(r.value);
+            showToast(`Water goal: ${r.value} glasses`);
+          }}
+          onClose={() => setSheet(null)}
+        />
+        <OptionSheet
+          visible={sheet === "workday"}
+          title="When does your workday end?"
+          selected={workdayEnd}
+          options={["16:00", "17:00", "18:00", "19:00", "20:00", "22:00"].map((t) => ({ value: t, label: t }))}
+          onSelect={(t) => {
+            preferences.setWorkdayEnd(t);
+            setWorkdayEnd(t);
+          }}
           onClose={() => setSheet(null)}
         />
 

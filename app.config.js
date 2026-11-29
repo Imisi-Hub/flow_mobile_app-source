@@ -46,6 +46,13 @@ module.exports = ({ config }) => ({
       },
     ],
     [
+      "expo-calendar",
+      {
+        calendarPermission:
+          "Flow shows your meetings next to your tasks and can block focus time in your calendar.",
+      },
+    ],
+    [
       "expo-notifications",
       {
         icon: "./assets/notification-icon.png",

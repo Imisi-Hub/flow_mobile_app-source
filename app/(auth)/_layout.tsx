@@ -1,6 +1,5 @@
 import React from "react";
 import { Stack } from "expo-router";
-import { type Palette } from "@/src/constants/theme";
 import { useTheme } from "@/src/features/theme/ThemeProvider";
 
 // ─── Auth Stack Layout ────────────────────────────────────────────────────────

@@ -31,7 +31,6 @@ export const LIMITS = {
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 // Control characters (except tab/newline) never belong in user text
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
 /** Trim, collapse runs of spaces and drop control characters. */

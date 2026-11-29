@@ -26,15 +26,24 @@ type AuthContextValue = {
   /** Profile name if signed in, otherwise a neutral guest label. */
   displayName: string;
   initials: string;
+  /** Photo from the identity provider (Google), if any. */
+  avatarUrl: string | null;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function nameFor(user: User | null): string {
-  const meta = user?.user_metadata?.display_name;
+  const meta = user?.user_metadata?.display_name ?? user?.user_metadata?.full_name ?? user?.user_metadata?.name;
   if (typeof meta === "string" && meta.trim()) return meta.trim();
   if (user?.email) return user.email.split("@")[0];
   return "Guest";
+}
+
+/** Google puts the photo in avatar_url / picture; only https URLs are used. */
+function avatarFor(user: User | null): string | null {
+  const m = user?.user_metadata ?? {};
+  const url = m.avatar_url ?? m.picture;
+  return typeof url === "string" && url.startsWith("https://") ? url : null;
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -89,6 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       displayName,
       initials: user ? getInitials(displayName) : "",
+      avatarUrl: avatarFor(user),
     };
   }, [session, status]);
 
