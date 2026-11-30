@@ -3,8 +3,7 @@
  * Step-by-step walkthrough. Each step navigates to the real screen it talks
  * about, and a card at the bottom explains what to try there.
  *
- *   - Starts automatically on first launch, and again for returning users
- *     whenever TOUR_VERSION is bumped (e.g. after shipping new features).
+ *   - First launch uses the 3-step onboarding (app/onboarding.tsx) instead.
  *   - Can be replayed any time: Settings → Help → Take the tour.
  *   - Completion is stored on the device (kv), so it never nags twice.
  */
@@ -16,7 +15,7 @@ import { router, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { FontFamily, FontSize, Radius, Spacing, Shadows, type Palette } from "@/src/constants/theme";
 import { useTheme } from "@/src/features/theme/ThemeProvider";
-import { getKv, setKv } from "@/src/lib/sqlite";
+import { setKv } from "@/src/lib/sqlite";
 import { TAB_BAR_BASE_HEIGHT } from "@/src/hooks/useTabBarHeight";
 import { hasAnyTasks, loadDemoData } from "@/src/data/demoSeed";
 
@@ -85,13 +84,10 @@ const STEPS: Step[] = [
 type TourContextValue = { start: () => void; active: boolean };
 const TourContext = createContext<TourContextValue | null>(null);
 
-function shouldAutoStart(): boolean {
-  return getKv(KV_KEY) !== TOUR_VERSION;
-}
-
 export function TourProvider({ children }: { children: React.ReactNode }) {
   const { Colors, styles } = useTheme(makeStyles);
-  const [step, setStep] = useState<number | null>(() => (shouldAutoStart() ? 0 : null));
+  // First-run onboarding replaced the auto-start; the tour is replayable from Settings
+  const [step, setStep] = useState<number | null>(null);
   const insets = useSafeAreaInsets();
 
   const goTo = useCallback((index: number) => {
