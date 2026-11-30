@@ -24,7 +24,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { FontFamily, FontSize, Spacing, Radius, Shadows, TextStyles, type Palette } from "@/src/constants/theme";
+import { FontFamily, FontSize, Spacing, Radius, Shadows, type Palette } from "@/src/constants/theme";
 import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { deleteMyAccount, signOut } from "@/src/lib/supabase";
 import { useFlowStats } from "@/src/data/queries";
@@ -42,6 +42,7 @@ import Constants from "expo-constants";
 import type { ThemePreference } from "@/src/features/theme/ThemeProvider";
 import { showToast } from "@/src/components/Toast";
 import { OptionSheet } from "@/src/components/Sheet";
+import { Avatar } from "@/src/components/Avatar";
 import { requestCalendarAccess } from "@/src/lib/calendar";
 import { validate } from "@/src/lib/validation";
 
@@ -305,7 +306,7 @@ export default function SettingsScreen() {
           id: "profile",
           icon: "person-circle-outline",
           label: "Profile",
-          sublabel: "Your name",
+          sublabel: "Your name and photo",
           trailing: "chevron",
           onPress: () => router.push("/profile"),
         },
@@ -489,9 +490,12 @@ export default function SettingsScreen() {
     },
   ];
 
+  // Google / Apple accounts have no Flow password to change
+  const hasPassword = auth.user?.app_metadata?.provider === "email";
+
   // Guests get sign-in rows instead of account management + danger zone
   const visibleSections = signedIn
-    ? sections
+    ? sections.map((sec) => (hasPassword ? sec : { ...sec, rows: sec.rows.filter((r) => r.id !== "change-password") }))
     : sections
         .filter((sec) => sec.title !== "Danger Zone")
         .map((sec) =>
@@ -510,13 +514,7 @@ export default function SettingsScreen() {
         <View style={styles.profileCard}>
           {/* Initials avatar */}
           <View style={styles.profileAvatarWrap}>
-            <View style={styles.profileAvatar}>
-              {signedIn ? (
-                <Text style={styles.profileAvatarInitials}>{auth.initials}</Text>
-              ) : (
-                <Ionicons name="person-outline" size={24} color={Colors.textOnPrimary} />
-              )}
-            </View>
+            <Avatar uri={auth.avatarUrl} initials={signedIn ? auth.initials : undefined} size={56} />
           </View>
           <View style={styles.profileInfo}>
             <Text style={styles.profileName}>{auth.displayName}</Text>

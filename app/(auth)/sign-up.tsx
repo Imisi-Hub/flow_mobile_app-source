@@ -17,15 +17,28 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Image,
   ActivityIndicator,
-  Alert,
   TextInput as TextInputType,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { router, Link } from "expo-router";
 import { FontFamily, FontSize, Spacing, Radius, Shadows, TextStyles, type Palette } from "@/src/constants/theme";
 import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { signUpWithEmail } from "@/src/lib/supabase";
+import { SocialButtons, OrDivider } from "@/src/features/auth/SocialButtons";
+import { validate } from "@/src/lib/validation";
+
+/** Supabase auth errors in plain language. */
+function friendlyAuthError(err: unknown, fallback: string): string {
+  const msg = err instanceof Error ? err.message : "";
+  if (/invalid login credentials/i.test(msg)) return "That email and password don't match.";
+  if (/email not confirmed/i.test(msg)) return "Confirm your email first — check your inbox for the link.";
+  if (/already registered|already exists/i.test(msg)) return "An account with this email already exists. Sign in instead.";
+  if (/rate limit|too many/i.test(msg)) return "Too many attempts. Wait a minute and try again.";
+  if (/network|fetch/i.test(msg)) return "No connection. Check your internet and try again.";
+  return msg || fallback;
+}
+
 
 // ---------------------------------------------------------------------------
 // Password strength (data-viz bar, no emoji)
@@ -114,36 +127,33 @@ export default function SignUpScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  // Social sign-up is the default; email is one tap away
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ name?: string; email?: string; password?: string; confirm?: string; form?: string }>({});
 
   const passwordRef = useRef<TextInputType>(null);
   const confirmRef = useRef<TextInputType>(null);
 
   async function handleSignUp() {
-    if (!email.trim() || !password.trim() || !confirmPassword.trim()) {
-      Alert.alert("Missing fields", "Please fill in all fields.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      Alert.alert("Password mismatch", "Your passwords do not match.");
-      return;
-    }
-    if (password.length < 8) {
-      Alert.alert("Weak password", "Password must be at least 8 characters.");
-      return;
-    }
+    const n = name.trim() ? validate.displayName(name) : null;
+    const e = validate.email(email);
+    const pw = validate.newPassword(password);
+    const confirm = password && confirmPassword !== password ? "Both passwords must match." : undefined;
+    setErrors({
+      name: n && !n.ok ? n.error : undefined,
+      email: e.ok ? undefined : e.error,
+      password: pw.ok ? undefined : pw.error,
+      confirm,
+    });
+    if ((n && !n.ok) || !e.ok || !pw.ok || confirm) return;
 
     try {
       setIsLoading(true);
-      await signUpWithEmail(email.trim(), password, name.trim() || undefined);
-      Alert.alert(
-        "Check your email",
-        "We've sent a confirmation link to " + email.trim() + ". Verify your email to sign in.",
-        [{ text: "OK", onPress: () => router.replace("/(auth)/sign-in") }]
-      );
+      await signUpWithEmail(e.value, password, n?.ok ? n.value : undefined);
+      setSentTo(e.value);
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Sign up failed. Please try again.";
-      Alert.alert("Sign Up Failed", message);
+      setErrors({ form: friendlyAuthError(err, "Sign up failed. Please try again.") });
     } finally {
       setIsLoading(false);
     }
@@ -161,9 +171,7 @@ export default function SignUpScreen() {
       >
         {/* ── Brand ── */}
         <View style={styles.brand}>
-          <View style={styles.logoMark}>
-            <Text style={styles.logoLetter}>F</Text>
-          </View>
+          <Image source={require("@/assets/logo.png")} style={styles.logoImage} accessibilityIgnoresInvertColors accessible={false} />
           <Text style={styles.appName}>Flow</Text>
           <Text style={styles.tagline}>Begin your journey to deep work</Text>
         </View>
@@ -174,6 +182,27 @@ export default function SignUpScreen() {
             <Text style={styles.cardTitle}>Create account</Text>
             <Text style={styles.cardSubtitle}>Your productivity sanctuary awaits</Text>
           </View>
+
+          {sentTo ? (
+            <View style={styles.sentBox} accessibilityLiveRegion="polite">
+              <Text style={styles.sentTitle}>Check your email</Text>
+              <Text style={styles.sentBody}>
+                We sent a confirmation link to {sentTo}. Open it on this phone to finish signing up.
+              </Text>
+              <TouchableOpacity style={styles.primaryButton} onPress={() => router.replace("/(auth)/sign-in")} accessibilityRole="button">
+                <Text style={styles.primaryButtonText}>Back to sign in</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+          <>
+          <SocialButtons />
+          {!emailOpen ? (
+            <TouchableOpacity id="sign-up-use-email" style={styles.useEmail} onPress={() => setEmailOpen(true)} accessibilityRole="button">
+              <Text style={styles.useEmailText}>Sign up with email instead</Text>
+            </TouchableOpacity>
+          ) : (
+          <>
+          <OrDivider label="or with email" />
 
           {/* Name (optional -- fills the profile and avatar initials) */}
           <View style={styles.fieldGroup}>
@@ -191,6 +220,7 @@ export default function SignUpScreen() {
               returnKeyType="next"
               accessibilityLabel="Name"
             />
+            {errors.name ? <Text style={styles.fieldError}>{errors.name}</Text> : null}
           </View>
 
           {/* Email */}
@@ -209,7 +239,9 @@ export default function SignUpScreen() {
               autoComplete="email"
               returnKeyType="next"
               onSubmitEditing={() => passwordRef.current?.focus()}
+              accessibilityLabel="Email"
             />
+            {errors.email ? <Text style={styles.fieldError}>{errors.email}</Text> : null}
           </View>
 
           {/* Password */}
@@ -241,6 +273,7 @@ export default function SignUpScreen() {
               </TouchableOpacity>
             </View>
             <PasswordStrengthBar password={password} />
+            {errors.password ? <Text style={styles.fieldError}>{errors.password}</Text> : null}
           </View>
 
           {/* Confirm password */}
@@ -277,7 +310,14 @@ export default function SignUpScreen() {
                 </Text>
               </TouchableOpacity>
             </View>
+            {errors.confirm ? <Text style={styles.fieldError}>{errors.confirm}</Text> : null}
           </View>
+
+          {errors.form ? (
+            <Text style={styles.formError} accessibilityLiveRegion="polite">
+              {errors.form}
+            </Text>
+          ) : null}
 
           {/* Primary CTA */}
           <TouchableOpacity
@@ -293,6 +333,11 @@ export default function SignUpScreen() {
               <Text style={styles.primaryButtonText}>Create Account</Text>
             )}
           </TouchableOpacity>
+
+          </>
+          )}
+          </>
+          )}
 
           {/* Terms note */}
           <Text style={styles.termsNote}>
@@ -331,6 +376,46 @@ const makeStyles = (Colors: Palette) =>
   brand: {
     alignItems: "center",
     gap: Spacing.sm,
+  },
+  logoImage: {
+    width: 80,
+    height: 80,
+    borderRadius: Radius.xxl,
+  },
+  fieldError: {
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: FontSize.sm,
+    color: Colors.error,
+  },
+  formError: {
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: FontSize.sm,
+    color: Colors.error,
+    textAlign: "center",
+  },
+  useEmail: {
+    minHeight: 44,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  useEmailText: {
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: FontSize.sm,
+    color: Colors.primaryText,
+  },
+  sentBox: {
+    gap: Spacing.md,
+  },
+  sentTitle: {
+    fontFamily: FontFamily.headingSemiBold,
+    fontSize: FontSize.lg,
+    color: Colors.textPrimary,
+  },
+  sentBody: {
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: FontSize.base,
+    lineHeight: FontSize.base * 1.5,
+    color: Colors.textSecondary,
   },
   logoMark: {
     width: 80,

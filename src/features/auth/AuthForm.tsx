@@ -54,17 +54,23 @@ export function AuthScreen({
   );
 }
 
-export function AuthField({ label, ...input }: TextInputProps & { label: string }) {
+export function AuthField({ label, error, ...input }: TextInputProps & { label: string; error?: string | null }) {
   const { Colors, styles } = useTheme(makeStyles);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label.toUpperCase()}</Text>
       <TextInput
-        style={styles.input}
-        placeholderTextColor={Colors.textDisabled}
+        style={[styles.input, error ? { borderColor: Colors.error } : null]}
+        placeholderTextColor={Colors.textTertiary}
         accessibilityLabel={label}
+        accessibilityHint={error ?? undefined}
         {...input}
       />
+      {error ? (
+        <Text style={{ fontFamily: FontFamily.bodyMedium, fontSize: FontSize.sm, color: Colors.error }} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }

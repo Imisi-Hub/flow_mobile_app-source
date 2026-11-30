@@ -1,11 +1,10 @@
 import React, { useState } from "react";
-import { Alert } from "react-native";
 import { router } from "expo-router";
 import { AuthScreen, AuthField, AuthButton } from "@/src/features/auth/AuthForm";
 import { updatePassword } from "@/src/lib/supabase";
 import { useAuth } from "@/src/features/auth/AuthProvider";
-
-const MIN_PASSWORD_LENGTH = 8;
+import { showToast } from "@/src/components/Toast";
+import { LIMITS, validate } from "@/src/lib/validation";
 
 /**
  * Reached from the reset-password email (via auth-callback, which has already
@@ -16,35 +15,31 @@ export default function ResetPasswordScreen() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<{ password?: string; confirm?: string }>({});
 
   async function handleSave() {
     if (status !== "signedIn") {
-      Alert.alert("Link expired", "Request a new reset link and try again.");
+      setErrors({ password: "This link has expired. Request a new reset link and try again." });
       return;
     }
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      Alert.alert("Weak password", `Use at least ${MIN_PASSWORD_LENGTH} characters.`);
-      return;
-    }
-    if (password !== confirm) {
-      Alert.alert("Password mismatch", "Both passwords must match.");
-      return;
-    }
+    const pw = validate.newPassword(password);
+    const mismatch = pw.ok && password !== confirm ? "Both passwords must match." : undefined;
+    setErrors({ password: pw.ok ? undefined : pw.error, confirm: mismatch });
+    if (!pw.ok || mismatch) return;
     try {
       setLoading(true);
       await updatePassword(password);
-      Alert.alert("Password updated", "You're all set.", [
-        { text: "OK", onPress: () => router.replace("/(tabs)/dashboard") },
-      ]);
+      showToast("Password updated");
+      router.replace("/(tabs)/dashboard");
     } catch (err: unknown) {
-      Alert.alert("Couldn't update password", err instanceof Error ? err.message : "Please try again.");
+      setErrors({ password: err instanceof Error ? err.message : "Couldn't update the password. Please try again." });
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <AuthScreen title="Choose a new password" subtitle={`At least ${MIN_PASSWORD_LENGTH} characters.`}>
+    <AuthScreen title="Choose a new password" subtitle={`At least ${LIMITS.passwordMin} characters, with a letter and a number.`}>
       <AuthField
         id="reset-password"
         label="New password"
@@ -53,6 +48,8 @@ export default function ResetPasswordScreen() {
         secureTextEntry
         autoComplete="new-password"
         returnKeyType="next"
+        maxLength={LIMITS.passwordMax}
+        error={errors.password}
       />
       <AuthField
         id="reset-confirm"
@@ -63,6 +60,8 @@ export default function ResetPasswordScreen() {
         autoComplete="new-password"
         returnKeyType="done"
         onSubmitEditing={handleSave}
+        maxLength={LIMITS.passwordMax}
+        error={errors.confirm}
       />
       <AuthButton id="reset-save" label="Save password" onPress={handleSave} loading={loading} />
     </AuthScreen>
