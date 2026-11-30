@@ -16,8 +16,6 @@ alter table public.tasks
 alter table public.tasks
   add constraint tasks_notes_length check (char_length(notes) <= 5000) not valid;
 
-create index tasks_project_idx on public.tasks (project_id) where deleted_at is null;
-
 -- Morning check-in: energy 1..5 stored as a daily health metric
 alter table public.health_logs drop constraint health_logs_metric_check;
 alter table public.health_logs

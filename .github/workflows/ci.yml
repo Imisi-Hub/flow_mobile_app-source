@@ -34,3 +34,31 @@ jobs:
 
       - name: Test
         run: npm test -- --ci
+
+  database:
+    name: Database tests (RLS, audit, rate limits)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # Local Postgres with every migration applied, then the pgTAP suites
+      - run: supabase db start
+      - run: supabase test db
+
+  edge-functions:
+    name: Edge Functions (deno check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - run: deno check --config supabase/functions/api/deno.json supabase/functions/api/index.ts

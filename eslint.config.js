@@ -5,6 +5,7 @@ const expoConfig = require("eslint-config-expo/flat");
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ["dist/*", "node_modules/*", ".expo/*", "supabase/.temp/*"],
+    // Deno code (Edge Functions) is checked with `deno check`, not the app config
+    ignores: ["dist/*", "node_modules/*", ".expo/*", "supabase/.temp/*", "supabase/functions/api/index.ts", "supabase/functions/api/ai.ts"],
   },
 ]);

@@ -7,7 +7,7 @@
 import type { Quadrant } from "@/src/constants/taxonomy";
 import { parseQuickAdd, type QuickAddResult } from "./quickAdd";
 
-export type DumpItem = QuickAddResult & { id: string; include: boolean };
+export type DumpItem = QuickAddResult & { id: string; include: boolean; subtasks?: string[] };
 
 const URGENT = /\b(asap|urgent|today|tonight|now|before|deadline|fix|bug|broken|overdue)\b/i;
 const LOW = /\b(maybe|someday|eventually|nice to have|if time)\b/i;

@@ -29,7 +29,7 @@ import { useTheme } from "@/src/features/theme/ThemeProvider";
 import { deleteMyAccount, signOut } from "@/src/lib/supabase";
 import { useFlowStats } from "@/src/data/queries";
 import { hasAnyTasks, loadDemoData } from "@/src/data/demoSeed";
-import { shareExport } from "@/src/data/export";
+import { shareExport, type ExportFormat } from "@/src/data/export";
 import { notificationsSupported } from "@/src/lib/notifications";
 import { preferences, REMINDER_TIMES, SESSION_LENGTHS } from "@/src/features/settings/preferences";
 import { authenticate, canUseBiometrics } from "@/src/features/security/AppLock";
@@ -158,7 +158,7 @@ export default function SettingsScreen() {
   const [dailySpark, setDailySpark] = useState(preferences.dailySpark);
   const [biometrics, setBiometrics] = useState(preferences.biometricLock);
   const [sessionMinutes, setSessionMinutes] = useState(preferences.sessionMinutes);
-  const [sheet, setSheet] = useState<null | "theme" | "session" | "water" | "workday">(null);
+  const [sheet, setSheet] = useState<null | "theme" | "session" | "water" | "workday" | "export">(null);
   const [waterGoal, setWaterGoal] = useState(preferences.waterGoal);
   const [hydration, setHydration] = useState(preferences.hydrationReminders);
   const [workdayEnd, setWorkdayEnd] = useState(preferences.workdayEnd);
@@ -445,11 +445,9 @@ export default function SettingsScreen() {
           id: "export",
           icon: "download-outline",
           label: "Export my data",
-          sublabel: "Download all tasks and sessions",
+          sublabel: "JSON, CSV (spreadsheets) or Markdown (Obsidian, Notion)",
           trailing: "chevron",
-          onPress: () => {
-            shareExport().catch(() => showToast({ tone: "error", message: "Export failed. Try again." }));
-          },
+          onPress: () => setSheet("export"),
         },
       ],
     },
@@ -607,6 +605,20 @@ export default function SettingsScreen() {
           onSelect={(t) => {
             preferences.setWorkdayEnd(t);
             setWorkdayEnd(t);
+          }}
+          onClose={() => setSheet(null)}
+        />
+
+        <OptionSheet<ExportFormat>
+          visible={sheet === "export"}
+          title="Export my data"
+          options={[
+            { value: "markdown", label: "Markdown", description: "Checklists by project, for Obsidian or Notion", icon: "document-text-outline" },
+            { value: "csv", label: "CSV", description: "Tasks as a spreadsheet", icon: "grid-outline" },
+            { value: "json", label: "JSON", description: "Everything, for developers", icon: "code-slash-outline" },
+          ]}
+          onSelect={(f) => {
+            shareExport(f).catch(() => showToast({ tone: "error", message: "Export failed. Try again." }));
           }}
           onClose={() => setSheet(null)}
         />

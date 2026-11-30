@@ -63,9 +63,11 @@ export default function BrainDumpScreen() {
           : typeof item.repeat === "object"
           ? `FREQ=WEEKLY;BYDAY=${item.repeat.weekday}`
           : ruleForPreset(item.repeat, plannedFor);
+      const domain = data?.domains.find((d) => d.name.toLowerCase() === item.tag?.toLowerCase());
       createTask({
         title: title.value,
-        domain_id: data?.domains[0]?.id ?? null,
+        domain_id: domain?.id ?? data?.domains[0]?.id ?? null,
+        checklist: (item.subtasks ?? []).slice(0, 10).map((s, n) => ({ id: `${Date.now()}-${n}`, title: s.slice(0, 200), done: false })),
         quadrant: item.quadrant ?? "Q2",
         planned_for: plannedFor,
         planned_time: plannedFor ? item.time ?? null : null,
