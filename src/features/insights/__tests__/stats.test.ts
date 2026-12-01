@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { computeArchetype, computeStats } from "../stats";
+import { computeArchetype, computeStats, computeSustainability } from "../stats";
 import type { Task } from "@/src/data/model";
 import type { FocusSessionRecord } from "@/src/data/types";
 
@@ -128,5 +128,32 @@ describe("computeArchetype", () => {
     );
     expect(a?.name).toBe("The Focused Strategist");
     expect(a?.fit).toBeCloseTo(100 / 125);
+  });
+});
+
+describe("sustainability", () => {
+  const session = (daysAgo: number, hour: number, minutes: number, task_id: string | null = null) =>
+    ({ id: `s${daysAgo}${hour}`, task_id, preset_minutes: minutes, duration_seconds: minutes * 60, started_at: at(daysAgo, hour) }) as never;
+
+  it("measures firefighting vs deep work and calls it out", () => {
+    const tasks = [0, 1, 2].map(() => doneTask(1, { quadrant: "Q1" })).concat([doneTask(1, { quadrant: "Q2" })]);
+    const s = computeSustainability(tasks, [], TODAY);
+    expect(s.balance).toEqual({ q1: 75, q2: 25, total: 4 });
+    expect(s.takeaway).toMatch(/75% of what you finished was firefighting/);
+  });
+
+  it("finds the peak focus band and where focus went", () => {
+    const deep = task({ id: "deep", quadrant: "Q2" });
+    const sessions = [session(1, 10, 50, "deep"), session(2, 10, 50, "deep"), session(3, 16, 25)];
+    const s = computeSustainability([deep], sessions, TODAY);
+    expect(s.peakLabel).toBe("late morning");
+    expect(s.focusByTask).toEqual([{ taskId: "deep", minutes: 100 }]);
+    expect(s.untrackedMinutes).toBe(25);
+  });
+
+  it("flags overwork days first", () => {
+    const sessions = [session(1, 9, 200), session(1, 14, 200), session(2, 9, 400)];
+    expect(computeSustainability([], sessions, TODAY).overworkDays).toBe(2);
+    expect(computeSustainability([], sessions, TODAY).takeaway).toMatch(/over 6 hours on 2 days/);
   });
 });

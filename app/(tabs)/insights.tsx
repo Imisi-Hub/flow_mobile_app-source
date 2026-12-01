@@ -3,10 +3,12 @@
  *
  * Layout family: DATA-VISUALIZATION FIRST
  * Structurally distinct from Dashboard (no task rows) and Projects (no kanban).
- * Layout: archetype card (editorial), efficiency ring (data viz),
+ * Leads with one actionable Chief-of-Staff takeaway and sustainability
+ * (crisis vs deep work, peak focus hours, where focus went), then:
+ * archetype card (editorial), efficiency ring (data viz),
  * weekly rhythm bar chart, streak heatmap (Streaks-style calendar),
- * health garden (hydration/movement), achievements (bold numeric milestones,
- * no badges), social leaderboard teaser.
+ * health garden (hydration/movement), milestones (meaningful, shareable --
+ * this is where "The Vault" lives; no grind badges), social leaderboard teaser.
  *
  * All gamification expressed through data visualization:
  * - Streak: bold number + heatmap calendar
@@ -24,6 +26,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Share,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -130,6 +133,81 @@ export default function InsightsScreen() {
           <Text style={styles.headerTitle} accessibilityRole="header">Insights</Text>
           <Text style={styles.headerSubtitle}>Your productivity pattern</Text>
         </View>
+
+        {/* ── Chief-of-Staff takeaway + sustainability ── */}
+        <View style={styles.takeawayCard} accessibilityRole="summary">
+          <View style={styles.takeawayTop}>
+            <Ionicons name="bulb-outline" size={18} color={Colors.textOnPrimary} />
+            <Text style={styles.takeawayOverline}>THIS WEEK&apos;S TAKEAWAY</Text>
+          </View>
+          <Text style={styles.takeawayText}>{stats.sustainability.takeaway}</Text>
+        </View>
+
+        <View style={styles.chartCard}>
+          <View style={styles.chartHeader}>
+            <Text style={styles.chartTitle}>Crisis vs deep work</Text>
+            <Text style={styles.chartSubtitle}>
+              Finished tasks, last 7 days · {pluralize(stats.sustainability.balance.total, "task")}
+            </Text>
+          </View>
+          <View
+            style={styles.balanceBar}
+            accessibilityLabel={`${stats.sustainability.balance.q1}% Do Now firefighting, ${stats.sustainability.balance.q2}% Schedule deep work`}
+          >
+            <View style={{ flex: Math.max(stats.sustainability.balance.q1, 1), backgroundColor: Colors.quadrantQ1 }} />
+            <View style={{ flex: Math.max(stats.sustainability.balance.q2, 1), backgroundColor: Colors.quadrantQ2 }} />
+            <View
+              style={{
+                flex: Math.max(100 - stats.sustainability.balance.q1 - stats.sustainability.balance.q2, 1),
+                backgroundColor: Colors.chartTrack,
+              }}
+            />
+          </View>
+          <View style={styles.balanceLegend}>
+            <Text style={[styles.balanceText, { color: Colors.quadrantQ1 }]}>Do Now {stats.sustainability.balance.q1}%</Text>
+            <Text style={[styles.balanceText, { color: Colors.quadrantQ2 }]}>Schedule {stats.sustainability.balance.q2}%</Text>
+          </View>
+        </View>
+
+        <View style={styles.chartCard}>
+          <View style={styles.chartHeader}>
+            <Text style={styles.chartTitle}>Peak focus hours</Text>
+            <Text style={styles.chartSubtitle}>
+              {stats.sustainability.peakLabel
+                ? `Minutes focused by time of day, last 4 weeks · best ${stats.sustainability.peakLabel}`
+                : "Minutes focused by time of day, last 4 weeks"}
+            </Text>
+          </View>
+          <WeeklyBarChart data={stats.sustainability.peakHours} height={72} showValues accessibilityLabel="Focus minutes by time of day" />
+        </View>
+
+        {stats.sustainability.focusByTask.length || stats.sustainability.untrackedMinutes ? (
+          <View style={styles.chartCard}>
+            <View style={styles.chartHeader}>
+              <Text style={styles.chartTitle}>Where your focus went</Text>
+              <Text style={styles.chartSubtitle}>Last 7 days</Text>
+            </View>
+            {stats.sustainability.focusByTask.map((f) => {
+              const task = stats.tasks.find((t) => t.id === f.taskId);
+              const project = task?.projectId ? stats.projects.find((p) => p.id === task.projectId) : undefined;
+              return (
+                <View key={f.taskId} style={styles.focusRow}>
+                  <Text style={styles.focusTitle} numberOfLines={1}>
+                    {task?.title ?? "Deleted task"}
+                    {project ? <Text style={styles.focusProject}> · {project.name}</Text> : null}
+                  </Text>
+                  <Text style={styles.focusMinutes}>{f.minutes >= 60 ? `${Math.round((f.minutes / 60) * 10) / 10}h` : `${f.minutes}m`}</Text>
+                </View>
+              );
+            })}
+            {stats.sustainability.untrackedMinutes ? (
+              <View style={styles.focusRow}>
+                <Text style={[styles.focusTitle, styles.focusProject]}>No task chosen</Text>
+                <Text style={styles.focusMinutes}>{stats.sustainability.untrackedMinutes}m</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* ── Archetype card (editorial, warm paper feel) ── */}
         <View style={styles.archetypeCard}>
@@ -276,6 +354,19 @@ export default function InsightsScreen() {
               )}
               <Text style={styles.achievementLabel}>{m.label}</Text>
               <Text style={styles.achievementMilestone}>{m.goalLabel}</Text>
+              {m.unlocked ? (
+                <TouchableOpacity
+                  style={styles.shareButton}
+                  onPress={() =>
+                    Share.share({ message: `I just reached "${m.label}" in Flow: ${m.goalLabel}. Calm, focused work pays off.` }).catch(() => {})
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={`Share ${m.label}`}
+                >
+                  <Ionicons name="share-outline" size={14} color={Colors.primaryText} />
+                  <Text style={styles.shareText}>Share</Text>
+                </TouchableOpacity>
+              ) : null}
               {!m.unlocked && (
                 <View style={styles.achievementProgress}>
                   <ProgressBar
@@ -341,6 +432,25 @@ export default function InsightsScreen() {
 
 const makeStyles = (Colors: Palette) =>
   StyleSheet.create({
+  takeawayCard: {
+    backgroundColor: Colors.primarySurface,
+    borderRadius: Radius.xxl,
+    padding: Spacing.lg,
+    gap: Spacing.sm,
+    ...Shadows.md,
+  },
+  takeawayTop: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
+  takeawayOverline: { fontFamily: FontFamily.bodyBold, fontSize: FontSize.xs, letterSpacing: 1.5, color: Colors.textOnPrimary, opacity: 0.85 },
+  takeawayText: { fontFamily: FontFamily.headingMedium, fontSize: FontSize.md, lineHeight: FontSize.md * 1.4, color: Colors.textOnPrimary },
+  balanceBar: { flexDirection: "row", height: 12, borderRadius: Radius.pill, overflow: "hidden", gap: 2 },
+  balanceLegend: { flexDirection: "row", justifyContent: "space-between" },
+  balanceText: { fontFamily: FontFamily.bodySemiBold, fontSize: FontSize.sm },
+  focusRow: { flexDirection: "row", alignItems: "center", gap: Spacing.md, minHeight: 32 },
+  focusTitle: { flex: 1, fontFamily: FontFamily.bodyMedium, fontSize: FontSize.sm, color: Colors.textPrimary },
+  focusProject: { color: Colors.textTertiary },
+  focusMinutes: { fontFamily: FontFamily.bodySemiBold, fontSize: FontSize.sm, color: Colors.textSecondary },
+  shareButton: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: Spacing.xs, minHeight: 32 },
+  shareText: { fontFamily: FontFamily.bodySemiBold, fontSize: FontSize.xs, color: Colors.primaryText },
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,

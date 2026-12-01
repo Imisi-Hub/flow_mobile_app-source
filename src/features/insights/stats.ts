@@ -32,6 +32,8 @@ export type StatsInput = {
   health: HealthLogRecord[];
   /** Task chosen at last night's shutdown -- leads Up next while open. */
   anchorId?: string | null;
+  /** Consecutive evening shutdowns (rituals), for the healthy-shutdown milestone. */
+  shutdownStreak?: number;
 };
 
 function heatLevel(tasksDone: number): number {
@@ -44,7 +46,7 @@ function heatLevel(tasksDone: number): number {
 
 const xpOf = (a: DayActivity) => a.tasksDone * XP_PER_TASK + a.focusMinutes * XP_PER_FOCUS_MINUTE;
 
-export function computeStats({ today, tasks, sessions, health, anchorId }: StatsInput) {
+export function computeStats({ today, tasks, sessions, health, anchorId, shutdownStreak = 0 }: StatsInput) {
   const todayKey = dateKey(today);
 
   // ── Per-day activity ────────────────────────────────────────────────────
@@ -132,12 +134,22 @@ export function computeStats({ today, tasks, sessions, health, anchorId }: Stats
   for (let i = 0; i < 7; i++) xp7d += xpOf(at(addDays(today, -i))!);
 
   const focusSessionsCount = sessions.filter((s) => s.duration_seconds >= 60).length;
+  // Deep work = focus on Schedule (Q2) tasks: the important, non-urgent work
+  const quadrantOf = new Map(tasks.map((t) => [t.id, t.quadrant]));
+  const deepWorkHours = Math.floor(
+    sessions.filter((s) => s.task_id && quadrantOf.get(s.task_id) === "Q2").reduce((m, s) => m + s.duration_seconds, 0) / 3600
+  );
+  // Meaningful milestones (no grind badges); shareable once unlocked
   const milestones = [
     { id: "m1", label: "First Flow", goalLabel: "1 focus session", current: focusSessionsCount, goal: 1, unit: "" },
     { id: "m2", label: "Week of Wins", goalLabel: "7-day streak", current: bestStreak, goal: 7, unit: " days" },
+    { id: "m5", label: "Healthy Shutdown", goalLabel: "14 evening shutdowns in a row", current: shutdownStreak, goal: 14, unit: " evenings" },
     { id: "m3", label: "Deep Worker", goalLabel: "50 hours focused", current: Math.floor(totalFocusMinutes / 60), goal: 50, unit: " h" },
+    { id: "m6", label: "100h Deep Work", goalLabel: "100 hours on Schedule tasks", current: deepWorkHours, goal: 100, unit: " h" },
     { id: "m4", label: "Double Century", goalLabel: "200 tasks done", current: totalTasksDone, goal: 200, unit: " tasks" },
   ].map((m) => ({ ...m, unlocked: m.current >= m.goal }));
+
+  const sustainability = computeSustainability(tasks, sessions, today);
 
   // ── Focus efficiency (this week) ────────────────────────────────────────
   const monday = startOfWeek(today);
@@ -188,6 +200,7 @@ export function computeStats({ today, tasks, sessions, health, anchorId }: Stats
     milestones,
     upNext,
     water: { count: healthToday("water_glasses"), goal: HEALTH_GOALS.water_glasses },
+    sustainability,
     /** 1..5 from the morning check-in, 0 when not checked in yet. */
     energyToday: healthToday("energy"),
     rolledOver: tasks.filter((t) => t.rolledOver),
@@ -237,5 +250,87 @@ export function computeArchetype(tasks: Task[], sessions: FocusSessionRecord[], 
     name: band.name,
     fit: minutes[top] / total,
     description: `You do your best work ${band.when}.${tip}`,
+  };
+}
+
+// ── Sustainability (last 7 days, peak hours over 28) ───────────────────────
+// Deterministic, so no AI tokens: balance of firefighting vs deep work, when
+// focus actually happens, where it went, and overwork signals -- condensed
+// into one actionable takeaway.
+
+const PEAK_BANDS = [
+  { label: "6a", from: 6, to: 9 },
+  { label: "9a", from: 9, to: 12 },
+  { label: "12p", from: 12, to: 15 },
+  { label: "3p", from: 15, to: 18 },
+  { label: "6p", from: 18, to: 21 },
+  { label: "9p", from: 21, to: 24 },
+] as const;
+const BAND_WORDS: Record<string, string> = {
+  "6a": "early morning", "9a": "late morning", "12p": "around midday", "3p": "mid-afternoon", "6p": "early evening", "9p": "late evening",
+};
+export const OVERWORK_MINUTES = 360;
+
+export function computeSustainability(tasks: Task[], sessions: FocusSessionRecord[], today: Date) {
+  const weekAgo = addDays(today, -6);
+  const monthAgo = addDays(today, -27);
+
+  const doneWeek = tasks.filter((t) => t.done && t.completedAt && new Date(t.completedAt) >= weekAgo);
+  const total = doneWeek.length;
+  const q1 = total ? Math.round((doneWeek.filter((t) => t.quadrant === "Q1").length / total) * 100) : 0;
+  const q2 = total ? Math.round((doneWeek.filter((t) => t.quadrant === "Q2").length / total) * 100) : 0;
+
+  const recent = sessions.filter((s) => new Date(s.started_at) >= monthAgo);
+  const bandMinutes = PEAK_BANDS.map((b) =>
+    Math.round(
+      recent
+        .filter((s) => {
+          const h = new Date(s.started_at).getHours();
+          return h >= b.from && h < b.to;
+        })
+        .reduce((m, s) => m + s.duration_seconds / 60, 0)
+    )
+  );
+  const peakIdx = bandMinutes.some((m) => m > 0) ? bandMinutes.indexOf(Math.max(...bandMinutes)) : -1;
+  const peakHours: BarDatum[] = PEAK_BANDS.map((b, i) => ({ day: b.label, isToday: i === peakIdx, value: bandMinutes[i] }));
+
+  const week = sessions.filter((s) => new Date(s.started_at) >= weekAgo);
+  const byTask = new Map<string, number>();
+  for (const s of week) {
+    if (!s.task_id) continue;
+    byTask.set(s.task_id, (byTask.get(s.task_id) ?? 0) + s.duration_seconds / 60);
+  }
+  const focusByTask = [...byTask.entries()]
+    .map(([taskId, minutes]) => ({ taskId, minutes: Math.round(minutes) }))
+    .sort((a, b) => b.minutes - a.minutes)
+    .slice(0, 5);
+  const untrackedMinutes = Math.round(week.filter((s) => !s.task_id).reduce((m, s) => m + s.duration_seconds / 60, 0));
+
+  const perDay = new Map<string, number>();
+  for (const s of week) {
+    const k = dateKey(new Date(s.started_at));
+    perDay.set(k, (perDay.get(k) ?? 0) + s.duration_seconds / 60);
+  }
+  const overworkDays = [...perDay.values()].filter((m) => m >= OVERWORK_MINUTES).length;
+  const lateSessions = week.filter((s) => new Date(s.started_at).getHours() >= 22).length;
+
+  let takeaway: string;
+  if (!total && !week.length) takeaway = "Finish a few tasks and focus sessions this week — your patterns will show up here.";
+  else if (overworkDays >= 2) takeaway = `You focused over ${OVERWORK_MINUTES / 60} hours on ${overworkDays} days this week. Protect recovery: shut down on time tonight.`;
+  else if (lateSessions >= 3) takeaway = `${lateSessions} late-night sessions this week. Move tomorrow's anchor into your peak hours instead.`;
+  else if (total >= 4 && q1 > 50) takeaway = `${q1}% of what you finished was firefighting. Block one Schedule task first thing tomorrow.`;
+  else if (total >= 4 && q2 < 20) takeaway = "Deep work is getting crowded out. Give one Schedule task a time slot tomorrow.";
+  else if (peakIdx >= 0) takeaway = `Your focus peaks ${BAND_WORDS[PEAK_BANDS[peakIdx].label]}. Keep your hardest task there.`;
+  else takeaway = "Good balance this week. Keep protecting your Schedule work.";
+
+  return {
+    balance: { q1, q2, total },
+    peakHours,
+    peakLabel: peakIdx >= 0 ? BAND_WORDS[PEAK_BANDS[peakIdx].label] : null,
+    focusByTask,
+    untrackedMinutes,
+    overworkDays,
+    lateSessions,
+    takeaway,
   };
 }

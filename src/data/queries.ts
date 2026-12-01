@@ -12,6 +12,7 @@ import { computeStats } from "@/src/features/insights/stats";
 import { domainKeyResolver, toProject, toTask } from "./model";
 import * as repo from "./repo";
 import { getAnchor } from "@/src/features/rituals/anchor";
+import { shutdownStreak } from "@/src/features/rituals/state";
 
 export const FLOW_QUERY_KEY = ["flow", "local"] as const;
 
@@ -30,6 +31,7 @@ function loadAll() {
     sessions,
     health,
     anchorId: getAnchor(dateKey(today)),
+    shutdownStreak: shutdownStreak(today),
   };
 }
 
@@ -70,6 +72,7 @@ export function useFlowStats() {
         sessions: data.sessions,
         health: data.health,
         anchorId: data.anchorId,
+        shutdownStreak: data.shutdownStreak,
       }),
       projects: data.projects,
       domains: data.domains,
