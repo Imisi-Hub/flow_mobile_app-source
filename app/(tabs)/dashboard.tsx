@@ -34,7 +34,7 @@ import { useAuth } from "@/src/features/auth/AuthProvider";
 import { useFlowStats } from "@/src/data/queries";
 import { Task, sortTasks } from "@/src/data/model";
 import { toggleTask } from "@/src/data/actions";
-import { DailySparkCard } from "@/src/features/daily-spark/DailySparkCard";
+import { RitualCard } from "@/src/features/rituals/RitualCard";
 import { CaptureButton, useQuickCapture } from "@/src/features/capture/QuickCapture";
 import { preferences, type TodayView } from "@/src/features/settings/preferences";
 import { CapacityBanner, ReadinessBar, TriageBanner, UpNextCard, ViewSwitcher } from "@/src/features/today/TodayCards";
@@ -138,7 +138,7 @@ export default function DashboardScreen() {
           streak={stats.streak}
         />
 
-        <DailySparkCard today={stats.today} />
+        <RitualCard now={new Date()} />
 
         <UpNextCard task={stats.upNext} />
         <TriageBanner count={stats.rolledOver.length} />

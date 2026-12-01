@@ -158,6 +158,8 @@ function AppShell() {
               <Stack.Screen name="project/[id]" options={{ ...modal, title: "Project" }} />
               <Stack.Screen name="brain-dump" options={{ ...modal, title: "Brain dump" }} />
               <Stack.Screen name="triage" options={{ ...modal, title: "Triage" }} />
+              <Stack.Screen name="briefing" options={{ ...modal, title: "Morning briefing" }} />
+              <Stack.Screen name="shutdown" options={{ ...modal, title: "Evening shutdown" }} />
             </Stack>
             <ToastHost />
           </QuickCaptureProvider>

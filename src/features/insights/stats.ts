@@ -30,6 +30,8 @@ export type StatsInput = {
   tasks: Task[];
   sessions: FocusSessionRecord[];
   health: HealthLogRecord[];
+  /** Task chosen at last night's shutdown -- leads Up next while open. */
+  anchorId?: string | null;
 };
 
 function heatLevel(tasksDone: number): number {
@@ -42,7 +44,7 @@ function heatLevel(tasksDone: number): number {
 
 const xpOf = (a: DayActivity) => a.tasksDone * XP_PER_TASK + a.focusMinutes * XP_PER_FOCUS_MINUTE;
 
-export function computeStats({ today, tasks, sessions, health }: StatsInput) {
+export function computeStats({ today, tasks, sessions, health, anchorId }: StatsInput) {
   const todayKey = dateKey(today);
 
   // ── Per-day activity ────────────────────────────────────────────────────
@@ -149,7 +151,9 @@ export function computeStats({ today, tasks, sessions, health }: StatsInput) {
 
   // ── Today ───────────────────────────────────────────────────────────────
   const todayTasks = tasks.filter((t) => t.today);
+  const anchor = anchorId ? todayTasks.find((t) => t.id === anchorId && !t.done) : undefined;
   const upNext =
+    anchor ??
     todayTasks
       .filter((t) => !t.done)
       .sort(

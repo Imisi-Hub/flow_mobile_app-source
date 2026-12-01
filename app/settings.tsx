@@ -394,8 +394,8 @@ export default function SettingsScreen() {
         {
           id: "daily-spark",
           icon: "sunny-outline",
-          label: "Daily Spark",
-          sublabel: `Morning intention prompt at ${REMINDER_TIMES.dailySpark}`,
+          label: "Morning briefing reminder",
+          sublabel: `Every day at ${REMINDER_TIMES.dailySpark}`,
           trailing: "switch",
           switchValue: dailySpark,
           onSwitchChange: toggleDailySpark,

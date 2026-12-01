@@ -132,8 +132,8 @@ export const preferences = {
         DAILY_SPARK.id,
         DAILY_SPARK.hour,
         DAILY_SPARK.minute,
-        "Your Daily Spark",
-        "What's the one thing that would make today a win?"
+        "Your morning briefing",
+        "Two minutes: check your energy, protect what matters, keep today realistic."
       );
       if (!ok) return false;
     } else {

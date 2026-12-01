@@ -11,6 +11,7 @@ import { addDays, dateKey, startOfWeek } from "@/src/lib/dates";
 import { computeStats } from "@/src/features/insights/stats";
 import { domainKeyResolver, toProject, toTask } from "./model";
 import * as repo from "./repo";
+import { getAnchor } from "@/src/features/rituals/anchor";
 
 export const FLOW_QUERY_KEY = ["flow", "local"] as const;
 
@@ -28,6 +29,7 @@ function loadAll() {
     projects: repo.listProjects().map((r) => toProject(r, domainOf)),
     sessions,
     health,
+    anchorId: getAnchor(dateKey(today)),
   };
 }
 
@@ -67,6 +69,7 @@ export function useFlowStats() {
         tasks: data.tasks,
         sessions: data.sessions,
         health: data.health,
+        anchorId: data.anchorId,
       }),
       projects: data.projects,
       domains: data.domains,
