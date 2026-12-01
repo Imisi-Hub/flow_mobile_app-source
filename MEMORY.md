@@ -37,35 +37,41 @@
 
 ```
 app/
-├── _layout.tsx           # Providers: AppLock > SafeArea > Query > Auth > Sync; waits for fonts + SQLite migrations
-├── index.tsx             # ROOT ENTRY POINT: Redirects flow:/// to /(tabs)/dashboard (guest-first, no auth gate)
-├── settings.tsx          # Modal: account/sign-in, reminders, session length, biometric lock, export, demo data
-├── task-editor.tsx       # Modal: add (no id) / edit (?id=) task; long-press any TaskRow
-├── project-editor.tsx    # Modal: add / edit / archive / delete project
-├── profile.tsx           # Modal: display name (signed-in)
-├── (auth)/               # sign-in, sign-up, forgot-password, reset-password, auth-callback (email links)
-└── (tabs)/               # dashboard ("Today"), projects, insights, focus
+├── _layout.tsx           # GestureRoot > ThemeProvider > AppShell(AppLock > SafeArea > Query > Auth > Sync > Tour > QuickCapture > Stack + ToastHost)
+├── index.tsx             # ROOT ENTRY POINT (never delete): /onboarding on first launch, else /(tabs)/dashboard
+├── onboarding.tsx        # 3-step setup (energy peak, first task, hints) -- replaced the 7-card tour autostart
+├── settings.tsx          # account, Appearance (theme), Today (water goal/reminders, workday end, calendar), focus, notifications, security, export (json/csv/md)
+├── task-editor.tsx       # add/edit task: when (+date picker), time picker, estimate, priority, domain, project, milestone, repeat, checklist, link, notes
+├── project-editor.tsx    # add/edit project; custom due date; "what next?" sheet after create
+├── project/[id].tsx      # project detail: progress, milestones, inline add, tasks
+├── brain-dump.tsx        # many tasks at once (AI via API when signed in, local organiser otherwise)
+├── triage.tsx            # rolled-over tasks: Today / Schedule / Delegate / Drop
+├── briefing.tsx          # morning ritual; shutdown.tsx = evening ritual
+├── profile.tsx           # name + photo (Google)
+├── (auth)/               # sign-in/sign-up (Google/Apple first), forgot/reset password, auth-callback
+└── (tabs)/               # dashboard ("Today": list/timeline/matrix), projects, insights, focus
 
 src/
-├── constants/            # theme.ts (AA tokens), taxonomy.ts (DOMAIN_META, QUADRANT_META)
-├── components/           # TaskRow, QuadrantTag, StatChip, SectionHeader, ProgressRing/Bar, WeeklyBarChart,
-│                         # StreakHeatmap, ChipGroup, ScreenLoader -- reuse, don't copy per screen
-├── data/                 # repo.ts (SQLite CRUD + change events), queries.ts (useFlowStats), model.ts,
-│                         # actions.ts, demoSeed.ts (Settings → Load demo data), export.ts
+├── constants/            # theme.ts (Light + Dark palettes, Colors proxy, setActiveScheme), taxonomy.ts (theme-aware getters)
+├── components/           # TaskRow (swipe), Toast, Sheet/OptionSheet, DateTimeField, TextField, Avatar, charts, ChipGroup...
+├── data/                 # repo.ts, queries.ts, model.ts, actions.ts, demoSeed.ts, export.ts (json/csv/markdown)
 ├── features/
-│   ├── auth/             # AuthProvider (guest/signedIn, data ownership), AuthForm pieces
-│   ├── sync/             # engine.ts (push/pull), mapping.ts (+tests), SyncProvider (triggers)
-│   ├── insights/         # stats.ts (+tests): streak, XP, charts, heatmap, milestones, archetype
-│   ├── focus/            # useFocusTimer (wall-clock, persisted in kv)
-│   ├── settings/         # preferences.ts (kv-backed device prefs + reminder scheduling)
-│   ├── security/         # AppLock (biometric, 30 s re-lock)
-│   └── daily-spark/      # DailySparkCard
+│   ├── theme/            # ThemeProvider + useTheme(makeStyles) -- every screen builds styles from the palette
+│   ├── capture/          # QuickCaptureProvider + CaptureButton (FAB)
+│   ├── today/            # TodayCards (readiness, up next, triage, capacity, view switcher), TimelineView, capacity.ts, useCalendarEvents
+│   ├── matrix/           # MatrixView (swipeable quadrants)
+│   ├── rituals/          # state.ts (briefing/shutdown kv, protectedTasks), anchor.ts, RitualCard
+│   ├── focus/            # useFocusTimer (task-aware, ongoing notification), useBreak
+│   ├── ai/organise.ts    # brain dump: API first, local fallback
+│   ├── onboarding/       # needsOnboarding / finishOnboarding
+│   ├── auth/ sync/ insights/ settings/ security/ tour/
 ├── hooks/                # useTabBarHeight
-└── lib/                  # sqlite.ts (migrations, LOCAL_OWNER, kv), supabase.ts, dates.ts, notifications.ts,
-                          # initials.ts, secureStore.ts
+└── lib/                  # sqlite.ts (migrations v1-v2, kv), supabase.ts (+OAuth), api.ts, validation.ts, quickAdd.ts,
+                          # brainDump.ts, recurrence.ts, calendar.ts, haptics.ts, dates.ts, notifications.ts
 supabase/
-├── migrations/           # 20261021100000_core_schema.sql (tables, RLS, LWW, handle_new_user, delete_my_account)
-└── tests/database/       # pgTAP tests (npx supabase test db)
+├── migrations/           # core_schema, task_depth (20261128), security_audit_rate_limits (20261130)
+├── functions/api/        # Flow API v1 (Deno): index.ts, ai.ts, contract.ts (shared with app + Jest), deno.json
+└── tests/database/       # core_schema.test.sql, security.test.sql (pgTAP; also run in CI)
 ```
 
 ---
@@ -107,6 +113,7 @@ These are battle-tested fixes resolved during EAS build and launch debugging. **
 * **Previous APK Build ID**: `99f65feb-c285-4de5-a95b-4dde11fdef5d` (pre-backend; outdated)
 * **Client test guide (public)**: `https://imisi-hub.github.io/flow_mobile_app/` — GitHub Pages from the `gh-pages` branch of the separate **public** repo `Imisi-Hub/flow_mobile_app` (`index.html`, `.nojekyll` and `demo/`; no app code; the code lives in the private `flow_mobile_app-source`). Publish page changes with `git push https://github.com/Imisi-Hub/flow_mobile_app.git <commit>:refs/heads/gh-pages`. Never push code there. Private copy: `https://claude.ai/artifact/Y2VUH5EWov2YZD5W3JMGYr`. Update by committing a new `index.html` to `gh-pages`; never merge it into `dev`. Update its Android link after each new preview build.
 * **Mirror (for networks that can't reach `*.github.io`, e.g. `ERR_CONNECTION_TIMED_OUT`)**: guide `https://raw.githack.com/Imisi-Hub/flow_mobile_app/gh-pages/index.html`, video page `https://raw.githack.com/Imisi-Hub/flow_mobile_app/gh-pages/demo/index.html`. Serves the same `gh-pages` branch of the public pages repo (cache refreshes within minutes). That's why the pages link each other by `…/index.html`, not by folder.
+* **Flow API v1**: `https://vaxmmsvgwbhczyplfqfm.supabase.co/functions/v1/api/v1` (`GET /health` is public; other routes need the user's JWT). Deploy: `npx supabase db push --remote` then `npx supabase functions deploy api --no-verify-jwt`; secret `ANTHROPIC_API_KEY` turns on AI (`CLAUDE_MODEL` optional, default `claude-opus-5-5`).
 * **Walkthrough video (public)**: `https://imisi-hub.github.io/flow_mobile_app/demo/` — `gh-pages:demo/` holds `index.html` (chapter buttons that seek to each of the 16 steps), `flow-explainer.mp4` (1:54, 720p, ~13 MB: the Motion film exported and then compressed with ffmpeg crf 24 + faststart) and `poster.jpg`. The guide links to it from its header. Source film: `https://claude.ai/artifact/EXg4jjE37PCnybiganYRRk`. If the film changes, re-export it, re-compress it, and update the chapter times.
 * **Permanent EAS Build Web Page**:  
   👉 `https://expo.dev/accounts/ebendttl/projects/flow/builds/99f65feb-c285-4de5-a95b-4dde11fdef5d`
@@ -141,6 +148,12 @@ Because Apple strictly blocks downloading standalone `.apk` or unsigned `.ipa` f
 
 | Issue / Symptom | Root Cause | Resolution |
 | :--- | :--- | :--- |
+| tsc: `Type '"/new-route"' is not assignable` after adding a screen | Expo Router typed routes regenerate only while Metro runs | Start Metro briefly (`npx expo start --offline`) until `.expo/types/router.d.ts` lists the route, then stop it **by PID** (never `pkill -f "expo start"`, it kills the calling shell) |
+| A screen doesn't change colour when switching theme | Static `StyleSheet.create` or module-level `Colors` use | Use `const makeStyles = (Colors: Palette) => StyleSheet.create(...)` + `const { Colors, styles } = useTheme(makeStyles)`; module-level colour tables must be functions of the palette |
+| `deno check`: "Could not find npm package ... newer than the minimum dependency date" | Deno 2.9 refuses packages published < 24 h ago | Pin versions that are at least a day old in `supabase/functions/api/deno.json` |
+| App `tsc` errors on `npm:` imports / `Deno` in Edge Functions | Root tsconfig includes `**/*.ts` | `index.ts` and `ai.ts` are excluded in tsconfig + eslint; `contract.ts` stays plain TS so the app and Jest import it |
+| Sync push fails with "column ... does not exist" | App build newer than the server schema | Run `npx supabase db push --remote` **before** shipping a build that adds columns |
+| Google/Apple button says "isn't switched on yet" | Provider not enabled in Supabase Auth | Enable it in Supabase → Authentication → Providers (Google needs a Google Cloud OAuth client; Apple needs the Apple Developer account) |
 | `git push` / `ls-remote` returns **HTTP 403** on the private code repo | The old PAT embedded in the remote URL had no access to private repos | The remote is now the plain URL `https://github.com/Imisi-Hub/flow_mobile_app-source.git`, and the `gh auth git-credential` helper supplies the login (`gh` token has `repo` scope). Don't put tokens in remote URLs. |
 | `imisi-hub.github.io` shows `ERR_CONNECTION_TIMED_OUT` while githubstatus shows Pages operational | The user's network/ISP drops traffic to the GitHub Pages IPs (`185.199.108–111.153`), so every `*.github.io` site fails, while `raw.githubusercontent.com` still works | **Fixed on 2026-11-28 by reconnecting**: turn the phone hotspot off, toggle airplane mode, turn the hotspot back on, and restart the laptop, which gives a fresh carrier route. In the meantime, use the raw.githack mirror links (Section 4). |
 | Test guide / demo links (`imisi-hub.github.io/flow_mobile_app/…`) stop opening | The `Imisi-Hub` org is on GitHub **Free**, which serves Pages only from public repos. Making the repo private unpublishes Pages, and making it public again does **not** turn Pages back on | Keep the repo public, or move the Pages content to a separate public repo. To restore: `gh api -X POST repos/Imisi-Hub/flow_mobile_app/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'` (or Settings → Pages → branch `gh-pages`, `/`). |
@@ -194,6 +207,11 @@ Because Apple strictly blocks downloading standalone `.apk` or unsigned `.ipa` f
 | **2026-11-28** | Claude Code | `chore(repo)` — Code repo renamed to `flow_mobile_app-source` and made **private**. New public repo `flow_mobile_app` holds only `gh-pages`, so the github.io and raw.githack links are unchanged. Token removed from the `origin` URL. README clone URL updated. | `README.md`, `MEMORY.md` |
 | **2026-11-28** | Claude Code | `chore(repo)` — Deleted the stale `gh-pages` branch from the private `flow_mobile_app-source`. Its content was identical to the public repo's `gh-pages`, which is now the only copy. | `MEMORY.md` |
 | **2026-11-28** | Claude Code | `docs(memory)` — The github.io timeout was the hotspot/carrier connection. Reconnecting fixed it, and the pages load from the new public repo. | `MEMORY.md` |
+| **2026-11-27** | Claude Code | `feat(theme)`, `feat(ui)` — System-synced dark mode on every screen (ThemeProvider, palette-built styles), Appearance setting, version 0.1.0; toasts, bottom sheets, native date/time fields, haptics, shared validation. | `src/constants/theme.ts`, `src/features/theme`, `src/components/*`, `src/lib/validation.ts`, all screens |
+| **2026-11-28** | Claude Code | `feat(tasks)`, `feat(capture)` — Estimates, checklists, links, repeat rules, milestones (SQLite v2 + migration); project detail + next-step sheet; NL quick capture FAB, brain dump, swipe/tap task rows. | `app/task-editor.tsx`, `app/project/[id].tsx`, `src/lib/{quickAdd,recurrence,brainDump}.ts`, `supabase/migrations/20261128090000_task_depth.sql` |
+| **2026-11-29** | Claude Code | `feat(today)`, `feat(focus)` — Up next hero, readiness strip (1-tap hydration + undo + goal), triage instead of silent rollover, capacity check, calendar timeline, priority matrix; task-linked focus, custom length, hold-to-end, breaks, ongoing notification. | `app/(tabs)/{dashboard,focus}.tsx`, `src/features/{today,matrix,focus}`, `app/triage.tsx` |
+| **2026-11-30** | Claude Code | `feat(auth)`, `feat(api)`, `feat(onboarding)` — Google/Apple OAuth + profile photo + inline validation; Flow API v1 (JWT, rate limits, audit log, uniform errors, AI via Claude), CSV/Markdown export, DB + Deno CI jobs; 3-step onboarding. | `app/(auth)/*`, `supabase/functions/api/*`, `supabase/migrations/20261130090000_*`, `.github/workflows/ci.yml`, `app/onboarding.tsx` |
+| **2026-12-01** | Claude Code | `feat(rituals)`, `feat(insights)`, `docs` — Morning briefing, evening shutdown, tomorrow's anchor; sustainability insights + shareable milestones (Vault merged into Insights). **Pending: migrations + `api` function not yet deployed; ANTHROPIC_API_KEY and Google/Apple providers not configured; new EAS build needed (new native modules).** | `app/{briefing,shutdown}.tsx`, `src/features/rituals`, `src/features/insights/stats.ts`, `README.md`, `MEMORY.md` |
 
 ---
 

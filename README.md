@@ -48,19 +48,22 @@ Flow combines cognitive science with modern mobile engineering:
 
 | Feature | Status | Description | Engine / Stack |
 | :--- | :---: | :--- | :--- |
-| **Today** | ✅ | Tasks planned for today, grouped by domain (Work / Personal / Family), sorted by time, with unfinished tasks rolling over. Quick-add, long-press to edit. | `expo-sqlite`, TanStack Query |
-| **Eisenhower Priorities** | ✅ | Every task carries a Q1–Q4 quadrant (Do Now, Schedule, Delegate, Eliminate) shown as a colour-coded tag. | Design tokens |
-| **Projects** | ✅ | Projects with due dates (overdue highlighted), progress from real tasks, domain filters, archive / delete. | `expo-sqlite` |
-| **Focus Sessions** | ✅ | 25 / 45 / 90-minute timer that stays accurate in the background and after the app is closed; sessions are logged; local notification when a session ends. | Reanimated 4, `expo-notifications` |
-| **Insights** | ✅ | Streak, XP, weekly rhythm, 5-week activity heatmap, focus efficiency, work-pattern archetype and milestones — all derived on-device from tasks and sessions. | Pure TS (`src/features/insights/stats.ts`) |
-| **Health Garden** | ✅ water · 🛣 steps | Log water from Today; step count from HealthKit / Health Connect is on the roadmap (needs a development build). | `expo-sqlite` |
-| **Daily Spark** | ✅ | Optional morning intention card and 08:00 reminder. | `expo-notifications` |
-| **Offline-first Sync** | ✅ | Works fully offline as a guest. Signing in syncs every change to Supabase (push dirty rows, pull by server cursor, last-write-wins). | Supabase, NetInfo |
-| **Accounts** | ✅ | Optional email sign-up / sign-in, password reset by email link, profile name, in-app account deletion. | Supabase Auth (PKCE) |
+| **Today** | ✅ | Up Next hero with 1-tap Start focus, readiness strip (water, energy, streak), List · Timeline · Matrix views, capacity check against free time and meetings, rolled-over tasks go through a 60-second triage instead of piling up. | `expo-sqlite`, TanStack Query |
+| **Quick capture** | ✅ | Floating + in the thumb zone. Natural language: "Ship notes tomorrow 9am #work !1 45m every weekday" sets date, time, domain/project, priority, estimate and repeat. Brain dump turns a messy list into many tasks (AI when signed in, on-device otherwise). | `chrono-node`, `rrule` |
+| **Tasks** | ✅ | Estimates, checklists, links, notes, repeat rules (incl. "last Friday of the month"), milestones, native date and time pickers. Tap to open; swipe right to finish/focus, left to snooze/reschedule. | `@react-native-community/datetimepicker`, Gesture Handler |
+| **Priority Matrix** | ✅ | Eisenhower view as four swipeable tabs with 1-tap "move to quadrant". | — |
+| **Projects** | ✅ | Detail screen with progress, milestones and inline task creation; custom due dates; "what next?" prompt after creating. | `expo-sqlite` |
+| **Focus** | ✅ | Task-linked sessions, 25/45/90 or any length, labelled controls, hold-to-end, recovery breaks (20 min after 90-min blocks), ongoing notification while running. | Reanimated 4, `expo-notifications` |
+| **Rituals** | ✅ | 2-minute morning briefing (energy, what to protect, reality check, optional AI plan) and evening shutdown (shipped, clean rollover, tomorrow's anchor). | Flow API v1 |
+| **Insights** | ✅ | Chief-of-Staff takeaway, crisis vs deep-work balance, peak focus hours, where focus went, streak heatmap, meaningful shareable milestones. | Pure TS (`src/features/insights/stats.ts`) |
+| **Calendar** | ✅ | Opt-in: meetings from the phone's calendars on the Timeline and in the capacity check; no extra sign-in. | `expo-calendar` |
+| **Dark mode** | ✅ | System-synced or forced light/dark on every screen. | Theme provider |
+| **Accounts** | ✅ | Continue with Google or Apple (OAuth + PKCE), or email; profile photo from Google; in-app account deletion. | Supabase Auth |
+| **Offline-first Sync** | ✅ | Works fully offline as a guest; signed-in data syncs (push dirty rows, pull by server cursor, last-write-wins). | Supabase, NetInfo |
+| **Export** | ✅ | JSON, CSV or Markdown (Obsidian/Notion) as a file via the share sheet. | `expo-file-system`, `expo-sharing` |
 | **App Lock** | ✅ | Optional biometric lock with device-PIN fallback. | `expo-local-authentication` |
-| **Data Export** | ✅ | Export all your data as JSON through the share sheet. | React Native `Share` |
-| **Encrypted Vault** | 🛣 | Client-side AES-GCM encrypted notes (schema columns are in place). | `expo-crypto` AES-GCM, `expo-secure-store` |
-| **Friends Leaderboard** | 🛣 | Weekly XP with friends; today the Insights tab shows your own 7-day XP. | — |
+| **Widgets / Live Activities** | 🛣 | Home and lock-screen widgets, iOS Live Activities (need native extensions and the Apple account). | — |
+| **On-device voice (whisper.cpp)** | 🛣 | Today: dictate with the keyboard mic into capture / brain dump. | — |
 
 ✅ shipped · 🛣 roadmap
 
@@ -187,11 +190,44 @@ New sign-ups are provisioned by `handle_new_user()` (profile + three default dom
 
 ## 🔒 Security & Privacy
 
-1. **Row Level Security** on every table; the app only ever holds the publishable key.
-2. **PKCE auth** with tokens persisted on-device and refreshed only while the app is in the foreground.
-3. **Optional biometric lock** (fingerprint / face, with device-PIN fallback).
-4. **Local-first** — guests' data never leaves the device; signed-in data syncs over HTTPS.
-5. **Secrets** — only `EXPO_PUBLIC_SUPABASE_URL` and the publishable key go in `.env` (gitignored). The database password and service-role key are never used by the app.
+1. **Row Level Security** on every table (tenant isolation tested with pgTAP in CI); the app only ever holds the publishable key.
+2. **Auth** — Google / Apple OAuth and email links both use PKCE; tokens refresh only in the foreground.
+3. **Flow API v1** verifies the JWT on every call and takes the user id only from the token, enforces per-user rate limits and a daily AI allowance in Postgres, caps request size (100 KB), validates every payload with zod, and returns uniform errors with a request id (no stack traces).
+4. **Audit log** (append-only, readable by its owner only): account created, Google/Apple identity linked, data exported, account deleted, AI quota blocks. Sign-ins and failed logins are in Supabase Auth's own audit log.
+5. **Input validation** — one rule set (`src/lib/validation.ts`) for every form, mirrored by database check constraints (links must be http(s), sizes bounded, CSV export defuses formula injection).
+6. **Privacy** — guests' data never leaves the device; meeting titles never leave the phone; the AI only sees task titles/priorities/estimates when you ask for it; server logs carry ids and timings, never task content.
+7. **Biometric lock**, **in-app account deletion** and **export** in Settings.
+
+---
+
+## 🔌 Flow API v1
+
+Supabase Edge Function `api` (`supabase/functions/api`), base URL
+`https://<project-ref>.supabase.co/functions/v1/api/v1`. Shapes live in
+`supabase/functions/api/contract.ts`, shared by the server and the app.
+
+| Method | Route | Auth | Limit | Purpose |
+| :--- | :--- | :---: | :--- | :--- |
+| GET | `/health` | — | — | Liveness, API version, minimum app version, whether AI is configured |
+| POST | `/ai/brain-dump` | JWT | 5 / day | `{ text, today }` → `{ tasks: [...] }` |
+| POST | `/ai/briefing` | JWT | 3 / day | today's plan + energy → `{ protect, defer, reality }` |
+| POST | `/audit/events` | JWT | — | allow-listed on-device events (`data.exported`) |
+
+All routes: 60 requests/min per user, `X-Flow-App-Version` checked against `MIN_APP_VERSION` (426 when too old),
+errors as `{ "error": { "code", "message", "requestId" } }`. AI calls use Claude (`claude-opus-5-5` by default, low effort,
+schema-constrained JSON, server-side refusal fallback).
+
+**Deploy / configure**
+
+```bash
+npx supabase db push --remote                       # migrations
+npx supabase functions deploy api --no-verify-jwt   # JWT is verified inside the function
+npx supabase secrets set ANTHROPIC_API_KEY=...      # enables AI (optional: CLAUDE_MODEL, MIN_APP_VERSION)
+```
+
+**Google / Apple sign-in** — Supabase → Authentication → Providers: enable Google (OAuth client from Google Cloud,
+redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`) and Apple (Services ID + key from the Apple
+Developer account). `flow://auth-callback` must be in the allowed redirect URLs.
 
 ---
 
