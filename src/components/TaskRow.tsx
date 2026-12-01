@@ -33,6 +33,8 @@ type Props = {
   onEdit?: (task: Task) => void;
   /** Swipe actions (default on). */
   swipe?: boolean;
+  /** Rendered at the end of the row, e.g. a drag handle. */
+  trailing?: React.ReactNode;
 };
 
 export const CHECKBOX_SIZE = 24;
@@ -42,7 +44,7 @@ function formatEstimate(min: number) {
   return min >= 60 ? `${Math.round((min / 60) * 10) / 10}h` : `${min}m`;
 }
 
-export function TaskRow({ task, onToggle, meta, onEdit, swipe = true }: Props) {
+export function TaskRow({ task, onToggle, meta, onEdit, swipe = true, trailing }: Props) {
   const { Colors, styles } = useTheme(makeStyles);
   const domain = DOMAIN_META[task.domain];
   const quadrant = QUADRANT_META[task.quadrant];
@@ -160,6 +162,7 @@ export function TaskRow({ task, onToggle, meta, onEdit, swipe = true }: Props) {
           {task.milestone ? <Ionicons name="flag" size={12} color={Colors.primaryText} /> : null}
         </View>
       </View>
+      {trailing}
     </Pressable>
   );
 

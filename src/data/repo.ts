@@ -7,10 +7,11 @@
  * Deletes are soft (deleted_at) so they sync; reads hide deleted rows.
  */
 import { randomUUID } from "expo-crypto";
-import { db, LOCAL_OWNER } from "@/src/lib/sqlite";
+import { db, LOCAL_OWNER, getKv, setKv } from "@/src/lib/sqlite";
 import type { Quadrant } from "@/src/constants/taxonomy";
 import { addDays, dateKey } from "@/src/lib/dates";
 import { nextOccurrence } from "@/src/lib/recurrence";
+import { analytics } from "@/src/lib/analytics";
 import type {
   ChecklistItem,
   DomainRecord,
@@ -28,6 +29,13 @@ let owner = LOCAL_OWNER;
 /** Set by AuthProvider: auth user id when signed in, LOCAL_OWNER for guests. */
 export function setOwner(id: string) {
   owner = id;
+  // Remembered for background work (home-screen widget) that runs without the UI
+  setKv("owner.current", id);
+}
+
+/** Background contexts restore the last known owner. */
+export function restoreOwner() {
+  owner = getKv("owner.current") ?? LOCAL_OWNER;
 }
 export function getOwner() {
   return owner;
@@ -193,6 +201,13 @@ export function createTask(input: TaskInput): string {
     ]
   );
   emitLocalChange();
+  analytics.track("task_created", {
+    has_date: !!input.planned_for,
+    has_time: !!input.planned_time,
+    has_estimate: !!input.estimate_minutes,
+    repeats: !!input.recurrence,
+    in_project: !!input.project_id,
+  });
   return id;
 }
 
@@ -237,12 +252,24 @@ export function setTaskDone(id: string, done: boolean): { nextDay: string | null
     db.runSync("UPDATE tasks SET recurrence = NULL WHERE id = ?", [id]);
   });
   emitLocalChange();
+  if (done) analytics.track("task_completed", { repeats: !!nextDay });
   return { nextDay };
 }
 
 /** Move a task to another day (null = someday) -- triage, swipe, snooze. */
 export function planTask(id: string, day: string | null) {
   updateRow("tasks", id, { planned_for: day, ...(day ? {} : { planned_time: null }) });
+}
+
+/** Persist a manual order (drag to reorder): positions become sort_order 1..n. */
+export function reorderTasks(ids: string[]) {
+  const t = now();
+  db.withTransactionSync(() => {
+    ids.forEach((id, i) => {
+      db.runSync("UPDATE tasks SET sort_order = ?, updated_at = ?, dirty = 1 WHERE id = ?", [i + 1, t, id]);
+    });
+  });
+  emitLocalChange();
 }
 
 /** Snooze to tomorrow. */

@@ -46,6 +46,24 @@ module.exports = ({ config }) => ({
       },
     ],
     [
+      "react-native-android-widget",
+      {
+        widgets: [
+          {
+            name: "Today",
+            label: "Flow · Today",
+            description: "Your next three tasks and quick capture",
+            minWidth: "250dp",
+            minHeight: "110dp",
+            targetCellWidth: 4,
+            targetCellHeight: 2,
+            resizeMode: "horizontal|vertical",
+            updatePeriodMillis: 1800000,
+          },
+        ],
+      },
+    ],
+    [
       "expo-calendar",
       {
         calendarPermission:

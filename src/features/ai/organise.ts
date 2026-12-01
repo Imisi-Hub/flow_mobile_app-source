@@ -8,6 +8,7 @@
 import { organiseLocally, type DumpItem } from "@/src/lib/brainDump";
 import { api, ApiRequestError } from "@/src/lib/api";
 import { dateKey } from "@/src/lib/dates";
+import { analytics } from "@/src/lib/analytics";
 
 export type OrganiseResult = { items: DumpItem[]; source: "ai" | "local"; note?: string };
 
@@ -15,6 +16,7 @@ export async function organiseDump(text: string): Promise<OrganiseResult> {
   const today = dateKey(new Date());
   try {
     const { tasks } = await api.brainDump(text, today);
+    analytics.track("brain_dump_organised", { source: "ai", tasks: tasks.length });
     return {
       source: "ai",
       note: "Organised with AI",
@@ -33,6 +35,7 @@ export async function organiseDump(text: string): Promise<OrganiseResult> {
     };
   } catch (err) {
     const items = organiseLocally(text);
+    analytics.track("brain_dump_organised", { source: "local", tasks: items.length });
     const code = err instanceof ApiRequestError ? err.code : "internal";
     const note =
       code === "signed_out"

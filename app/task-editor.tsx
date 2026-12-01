@@ -40,10 +40,11 @@ import { useFlowStats } from "@/src/data/queries";
 import { domainKeyResolver } from "@/src/data/model";
 import { createTask, deleteTask, restoreTask, updateTask } from "@/src/data/repo";
 import type { ChecklistItem } from "@/src/data/types";
-import { addDays, dateKey, formatDayLabel } from "@/src/lib/dates";
+import { addDays, dateKey, formatDayLabel, parseDay } from "@/src/lib/dates";
 import { LIMITS, validate } from "@/src/lib/validation";
 import { describeRule, presetForRule, ruleForPreset, type RepeatPreset } from "@/src/lib/recurrence";
 import { haptic } from "@/src/lib/haptics";
+import { blockFocusTime } from "@/src/lib/calendar";
 
 type DayChoice = "today" | "tomorrow" | "someday" | "date";
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -295,6 +296,29 @@ function TaskForm({
               onClear={() => setTime(null)}
             />
           </View>
+        ) : null}
+        {plannedFor && time ? (
+          <TouchableOpacity
+            id="task-block-time"
+            style={styles.blockTime}
+            onPress={async () => {
+              const t = validate.taskTitle(title);
+              const start = parseDay(plannedFor);
+              const [h, m] = time.split(":").map(Number);
+              start.setHours(h, m, 0, 0);
+              const ok = await blockFocusTime(t.ok ? t.value : "Focus", start, Number(estimate) || 30).catch(() => false);
+              if (ok) haptic.success();
+              showToast(
+                ok
+                  ? { message: `Blocked ${Number(estimate) || 30} min in your calendar`, icon: "calendar" }
+                  : { tone: "info", message: "Allow calendar access in your phone's settings to block time." }
+              );
+            }}
+            accessibilityRole="button"
+          >
+            <Ionicons name="calendar-outline" size={16} color={Colors.primaryText} />
+            <Text style={styles.blockTimeText}>Block this time in my calendar</Text>
+          </TouchableOpacity>
         ) : null}
 
         <ChipGroup label="Estimate" options={ESTIMATES} value={estimate} onChange={setEstimate} />
@@ -596,6 +620,8 @@ const makeStyles = (Colors: Palette) =>
       alignItems: "center",
     },
     openLink: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, marginTop: Spacing.sm, minHeight: 32 },
+    blockTime: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, minHeight: 40, marginTop: -Spacing.md },
+    blockTimeText: { fontFamily: FontFamily.bodySemiBold, fontSize: FontSize.sm, color: Colors.primaryText },
     openLinkText: { fontFamily: FontFamily.bodySemiBold, fontSize: FontSize.sm, color: Colors.primaryText },
     footer: {
       flexDirection: "row",

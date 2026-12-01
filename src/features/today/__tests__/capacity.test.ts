@@ -15,6 +15,7 @@ const task = (p: Partial<Task>): Task => ({
   rolledOver: false,
   checklist: [],
   milestone: false,
+  sortOrder: 0,
   ...p,
 });
 

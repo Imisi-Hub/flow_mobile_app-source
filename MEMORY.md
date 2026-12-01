@@ -64,6 +64,7 @@ src/
 │   ├── focus/            # useFocusTimer (task-aware, ongoing notification), useBreak
 │   ├── ai/organise.ts    # brain dump: API first, local fallback
 │   ├── onboarding/       # needsOnboarding / finishOnboarding
+│   ├── widget/           # Android "Today" home-screen widget (headless handler registered in index.js), useWidgetSync
 │   ├── auth/ sync/ insights/ settings/ security/ tour/
 ├── hooks/                # useTabBarHeight
 └── lib/                  # sqlite.ts (migrations v1-v2, kv), supabase.ts (+OAuth), api.ts, validation.ts, quickAdd.ts,
@@ -148,6 +149,8 @@ Because Apple strictly blocks downloading standalone `.apk` or unsigned `.ipa` f
 
 | Issue / Symptom | Root Cause | Resolution |
 | :--- | :--- | :--- |
+| Home-screen widget shows nothing / doesn't update | Widgets need a native build (not Expo Go); the headless handler runs without the UI | `package.json` `main` is `index.js`, which registers the handler; the handler runs `initializeDatabase()` + `restoreOwner()` (owner persisted in kv `owner.current`). The app refreshes it via `useWidgetSync` on every local change |
+| PostHog events missing | `EXPO_PUBLIC_POSTHOG_KEY` not set for the build, or the person switched sharing off | Add the key as an EAS env var (preview + production) and rebuild; analytics is a no-op without it |
 | tsc: `Type '"/new-route"' is not assignable` after adding a screen | Expo Router typed routes regenerate only while Metro runs | Start Metro briefly (`npx expo start --offline`) until `.expo/types/router.d.ts` lists the route, then stop it **by PID** (never `pkill -f "expo start"`, it kills the calling shell) |
 | A screen doesn't change colour when switching theme | Static `StyleSheet.create` or module-level `Colors` use | Use `const makeStyles = (Colors: Palette) => StyleSheet.create(...)` + `const { Colors, styles } = useTheme(makeStyles)`; module-level colour tables must be functions of the palette |
 | `deno check`: "Could not find npm package ... newer than the minimum dependency date" | Deno 2.9 refuses packages published < 24 h ago | Pin versions that are at least a day old in `supabase/functions/api/deno.json` |
@@ -211,7 +214,8 @@ Because Apple strictly blocks downloading standalone `.apk` or unsigned `.ipa` f
 | **2026-11-28** | Claude Code | `feat(tasks)`, `feat(capture)` — Estimates, checklists, links, repeat rules, milestones (SQLite v2 + migration); project detail + next-step sheet; NL quick capture FAB, brain dump, swipe/tap task rows. | `app/task-editor.tsx`, `app/project/[id].tsx`, `src/lib/{quickAdd,recurrence,brainDump}.ts`, `supabase/migrations/20261128090000_task_depth.sql` |
 | **2026-11-29** | Claude Code | `feat(today)`, `feat(focus)` — Up next hero, readiness strip (1-tap hydration + undo + goal), triage instead of silent rollover, capacity check, calendar timeline, priority matrix; task-linked focus, custom length, hold-to-end, breaks, ongoing notification. | `app/(tabs)/{dashboard,focus}.tsx`, `src/features/{today,matrix,focus}`, `app/triage.tsx` |
 | **2026-11-30** | Claude Code | `feat(auth)`, `feat(api)`, `feat(onboarding)` — Google/Apple OAuth + profile photo + inline validation; Flow API v1 (JWT, rate limits, audit log, uniform errors, AI via Claude), CSV/Markdown export, DB + Deno CI jobs; 3-step onboarding. | `app/(auth)/*`, `supabase/functions/api/*`, `supabase/migrations/20261130090000_*`, `.github/workflows/ci.yml`, `app/onboarding.tsx` |
-| **2026-12-01** | Claude Code | `feat(rituals)`, `feat(insights)`, `docs` — Morning briefing, evening shutdown, tomorrow's anchor; sustainability insights + shareable milestones (Vault merged into Insights). **Pending: migrations + `api` function not yet deployed; ANTHROPIC_API_KEY and Google/Apple providers not configured; new EAS build needed (new native modules).** | `app/{briefing,shutdown}.tsx`, `src/features/rituals`, `src/features/insights/stats.ts`, `README.md`, `MEMORY.md` |
+| **2026-12-01** | Claude Code | `feat(rituals)`, `feat(insights)`, `docs` — Morning briefing, evening shutdown, tomorrow's anchor; sustainability insights + shareable milestones (Vault merged into Insights). Migrations + `api` deployed 2026-12-01. **Pending: ANTHROPIC_API_KEY, Apple provider, new EAS build.** | `app/{briefing,shutdown}.tsx`, `src/features/rituals`, `src/features/insights/stats.ts`, `README.md`, `MEMORY.md` |
+| **2026-12-01** | Claude Code | `feat(widget)`, `feat(today)`, `feat(analytics)` — Phase 1 completion: Android "Today" home-screen widget (tick tasks, + capture via `flow://capture`), drag-to-reorder on Today (sort_order), calendar "Block this time" in the task editor, PostHog analytics (privacy-first, Settings toggle). PostHog: EU Cloud, org Imisi Hub, project Flow (id 377207), IP discarding on; `EXPO_PUBLIC_POSTHOG_KEY` / `EXPO_PUBLIC_POSTHOG_HOST` set as EAS env vars (preview + production). Google sign-in enabled on flow-dev (Testing mode, 6 test users). | `index.js`, `package.json` (main), `app.config.js`, `src/features/widget/*`, `app/capture.tsx`, `app/(tabs)/dashboard.tsx`, `src/lib/analytics.ts`, `app/task-editor.tsx` |
 
 ---
 

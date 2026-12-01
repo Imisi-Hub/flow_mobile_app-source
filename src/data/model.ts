@@ -35,6 +35,8 @@ export type Task = {
   recurrence?: string;
   checklist: ChecklistItem[];
   milestone: boolean;
+  /** Manual order from drag-to-reorder (0 = never reordered). */
+  sortOrder: number;
 };
 
 export type Project = {
@@ -84,6 +86,7 @@ export function toTask(r: TaskRecord, domainOf: (id: string | null) => Domain, t
     recurrence: r.recurrence ?? undefined,
     checklist: parseChecklist(r.checklist),
     milestone: r.milestone === 1,
+    sortOrder: r.sort_order ?? 0,
   };
 }
 
@@ -112,10 +115,14 @@ export function toProject(r: ProjectRecord, domainOf: (id: string | null) => Dom
   };
 }
 
-/** Planned-time order; untimed after timed; completed sink to the bottom. */
+/**
+ * Completed sink to the bottom; then the user's manual order (drag to
+ * reorder); then planned time (untimed after timed); then priority.
+ */
 export function sortTasks(tasks: Task[]): Task[] {
   return [...tasks].sort((a, b) => {
     if (a.done !== b.done) return a.done ? 1 : -1;
+    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
     if (a.time && b.time) return a.time.localeCompare(b.time);
     if (a.time || b.time) return a.time ? -1 : 1;
     return QUADRANT_META[a.quadrant].rank - QUADRANT_META[b.quadrant].rank;

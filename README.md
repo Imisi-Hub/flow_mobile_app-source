@@ -62,7 +62,10 @@ Flow combines cognitive science with modern mobile engineering:
 | **Offline-first Sync** | ✅ | Works fully offline as a guest; signed-in data syncs (push dirty rows, pull by server cursor, last-write-wins). | Supabase, NetInfo |
 | **Export** | ✅ | JSON, CSV or Markdown (Obsidian/Notion) as a file via the share sheet. | `expo-file-system`, `expo-sharing` |
 | **App Lock** | ✅ | Optional biometric lock with device-PIN fallback. | `expo-local-authentication` |
-| **Widgets / Live Activities** | 🛣 | Home and lock-screen widgets, iOS Live Activities (need native extensions and the Apple account). | — |
+| **Android widget** | ✅ | "Flow · Today" home-screen widget: next three tasks (tick them off from the home screen), progress and a + for quick capture; light and dark. | `react-native-android-widget` |
+| **Drag to reorder** | ✅ | Hold a task's handle on Today and drag; the order syncs. | `react-native-reorderable-list` |
+| **Product analytics** | ✅ (needs key) | PostHog funnels and retention; no task content, anonymous account id only, switch in Settings. Set `EXPO_PUBLIC_POSTHOG_KEY` (and optionally `EXPO_PUBLIC_POSTHOG_HOST`) as EAS env vars. | `posthog-react-native` |
+| **iOS widgets / Live Activities** | 🛣 | Need native Swift extensions and the Apple Developer account. | — |
 | **On-device voice (whisper.cpp)** | 🛣 | Today: dictate with the keyboard mic into capture / brain dump. | — |
 
 ✅ shipped · 🛣 roadmap

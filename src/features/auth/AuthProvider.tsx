@@ -16,6 +16,7 @@ import { supabase, isSupabaseConfigured } from "@/src/lib/supabase";
 import { getInitials } from "@/src/lib/initials";
 import { LOCAL_OWNER, adoptGuestData, clearLocalData } from "@/src/lib/sqlite";
 import { emitLocalChange, ensureDefaultDomains, getOwner, setOwner } from "@/src/data/repo";
+import { analytics } from "@/src/lib/analytics";
 
 type AuthStatus = "loading" | "guest" | "signedIn";
 
@@ -81,8 +82,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (userId) {
       if (previous === LOCAL_OWNER) adoptGuestData(userId);
       setOwner(userId);
+      // Anonymous account id only -- never the email
+      analytics.identify(userId);
     } else {
-      if (previous !== LOCAL_OWNER) clearLocalData();
+      if (previous !== LOCAL_OWNER) {
+        clearLocalData();
+        analytics.reset();
+      }
       setOwner(LOCAL_OWNER);
     }
     ensureDefaultDomains();

@@ -15,6 +15,7 @@ import * as Sharing from "expo-sharing";
 import { db, SYNCED_TABLES } from "@/src/lib/sqlite";
 import { dateKey } from "@/src/lib/dates";
 import { api } from "@/src/lib/api";
+import { analytics } from "@/src/lib/analytics";
 import { getOwner } from "./repo";
 import type { ProjectRecord, TaskRecord } from "./types";
 
@@ -112,4 +113,5 @@ export async function shareExport(format: ExportFormat = "json") {
     await Share.share({ title: "Flow data export", message: content });
   }
   api.recordExport(format);
+  analytics.track("data_exported", { format });
 }

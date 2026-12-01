@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Stack } from "expo-router";
+import { Stack, usePathname } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider , onlineManager } from "@tanstack/react-query";
@@ -29,6 +29,8 @@ import { AppLock } from "@/src/features/security/AppLock";
 import { TourProvider } from "@/src/features/tour/ProductTour";
 import { ToastHost } from "@/src/components/Toast";
 import { QuickCaptureProvider } from "@/src/features/capture/QuickCapture";
+import { useWidgetSync } from "@/src/features/widget/useWidgetSync";
+import { analytics, screenName } from "@/src/lib/analytics";
 
 // ─── TanStack Query Client ────────────────────────────────────────────────────
 //
@@ -130,6 +132,11 @@ export default function RootLayout() {
 function AppShell() {
   const { Colors, scheme, styles } = useTheme(makeStyles);
   const modal = modalOptions(Colors);
+  useWidgetSync();
+  const pathname = usePathname();
+  useEffect(() => {
+    analytics.screen(screenName(pathname));
+  }, [pathname]);
 
   // Window background behind screens and the keyboard follows the theme
   useEffect(() => {
@@ -149,6 +156,7 @@ function AppShell() {
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.background } }}>
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
+              <Stack.Screen name="capture" options={{ headerShown: false, animation: "none" }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="(auth)" options={{ headerShown: false }} />
               <Stack.Screen name="settings" options={{ ...modal, title: "Settings" }} />

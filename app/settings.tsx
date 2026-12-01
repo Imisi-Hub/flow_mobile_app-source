@@ -45,6 +45,7 @@ import { OptionSheet } from "@/src/components/Sheet";
 import { Avatar } from "@/src/components/Avatar";
 import { requestCalendarAccess } from "@/src/lib/calendar";
 import { validate } from "@/src/lib/validation";
+import { analytics } from "@/src/lib/analytics";
 
 const APP_VERSION = Constants.expoConfig?.version ?? "0.1.0";
 const THEME_LABELS: Record<ThemePreference, string> = { system: "System", light: "Light", dark: "Dark" };
@@ -163,6 +164,7 @@ export default function SettingsScreen() {
   const [hydration, setHydration] = useState(preferences.hydrationReminders);
   const [workdayEnd, setWorkdayEnd] = useState(preferences.workdayEnd);
   const [calendarOn, setCalendarOn] = useState(preferences.calendar);
+  const [shareUsage, setShareUsage] = useState(analytics.enabled);
   const insets = useSafeAreaInsets();
 
   const permissionDenied = async () => {
@@ -414,6 +416,22 @@ export default function SettingsScreen() {
           switchValue: biometrics,
           onSwitchChange: toggleBiometrics,
         },
+        ...(analytics.available
+          ? [
+              {
+                id: "analytics",
+                icon: "analytics-outline" as const,
+                label: "Share anonymous usage data",
+                sublabel: "Which features get used -- never your tasks, notes or email",
+                trailing: "switch" as const,
+                switchValue: shareUsage,
+                onSwitchChange: (on: boolean) => {
+                  analytics.setEnabled(on);
+                  setShareUsage(on);
+                },
+              },
+            ]
+          : []),
         {
           id: "change-password",
           icon: "key-outline",

@@ -15,6 +15,7 @@ import { getKv, setKv } from "@/src/lib/sqlite";
 import { recordFocusSession } from "@/src/data/repo";
 import { cancelNotification, dismissOngoing, scheduleSessionEnd, showOngoing } from "@/src/lib/notifications";
 import { haptic } from "@/src/lib/haptics";
+import { analytics } from "@/src/lib/analytics";
 
 const KV_KEY = "focus.session";
 const MIN_RECORD_SECONDS = 60;
@@ -78,6 +79,11 @@ export function useFocusTimer(defaultMinutes: number, options: { silent: boolean
     (state: Persisted, remaining: number, interrupted: boolean, endedAt = new Date()) => {
       const focusedSeconds = (state.presetMinutes * 60_000 - remaining) / 1000;
       if (!state.startedAt || focusedSeconds < MIN_RECORD_SECONDS) return;
+      analytics.track(interrupted ? "focus_ended_early" : "focus_completed", {
+        minutes: Math.round(focusedSeconds / 60),
+        preset_minutes: state.presetMinutes,
+        has_task: !!state.taskId,
+      });
       recordFocusSession({
         task_id: state.taskId,
         preset_minutes: state.presetMinutes,
@@ -132,6 +138,7 @@ export function useFocusTimer(defaultMinutes: number, options: { silent: boolean
       haptic.firm();
       setNow(Date.now());
       save(running);
+      if (!resuming) analytics.track("focus_started", { preset_minutes: base.presetMinutes, has_task: !!running.taskId });
       const title = titleRef.current?.(running.taskId) ?? null;
       const [notificationId, ongoingId] = await Promise.all([
         scheduleSessionEnd(base.remainingMs / 1000, silentRef.current).catch(() => null),

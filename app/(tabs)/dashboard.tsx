@@ -14,7 +14,8 @@
  * local database via useFlowStats, the same source the other tabs use.
  */
 import React, { useState } from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, Pressable, type ListRenderItemInfo } from "react-native";
+import { NestedReorderableList, ScrollViewContainer, useReorderableDrag, type ReorderableListReorderEvent } from "react-native-reorderable-list";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -34,6 +35,8 @@ import { useAuth } from "@/src/features/auth/AuthProvider";
 import { useFlowStats } from "@/src/data/queries";
 import { Task, sortTasks } from "@/src/data/model";
 import { toggleTask } from "@/src/data/actions";
+import { reorderTasks } from "@/src/data/repo";
+import { haptic } from "@/src/lib/haptics";
 import { RitualCard } from "@/src/features/rituals/RitualCard";
 import { CaptureButton, useQuickCapture } from "@/src/features/capture/QuickCapture";
 import { preferences, type TodayView } from "@/src/features/settings/preferences";
@@ -45,10 +48,55 @@ import { useCalendarEvents } from "@/src/features/today/useCalendarEvents";
 
 const editTask = (task: Task) => router.push({ pathname: "/task-editor", params: { id: task.id } });
 
+function DragHandle({ title }: { title: string }) {
+  const { Colors, styles } = useTheme(makeStyles);
+  const drag = useReorderableDrag();
+  return (
+    <Pressable
+      onLongPress={() => {
+        haptic.firm();
+        drag();
+      }}
+      delayLongPress={150}
+      hitSlop={8}
+      style={styles.handle}
+      accessibilityRole="button"
+      accessibilityLabel={`Reorder ${title}`}
+      accessibilityHint="Press and hold, then drag"
+    >
+      <Ionicons name="reorder-three" size={22} color={Colors.textTertiary} />
+    </Pressable>
+  );
+}
+
+function ReorderableTask({ task }: { task: Task }) {
+  return (
+    <TaskRow
+      task={task}
+      onToggle={toggleTask}
+      onEdit={editTask}
+      trailing={task.done ? undefined : <DragHandle title={task.title} />}
+    />
+  );
+}
+
 function DomainSection({ domain, tasks }: { domain: Domain; tasks: Task[] }) {
   const { styles } = useTheme(makeStyles);
   const meta = DOMAIN_META[domain];
   const done = tasks.filter((t) => t.done).length;
+  const sorted = sortTasks(tasks);
+
+  // Hold the handle and drag: the new order is saved as sort_order and syncs
+  function onReorder({ from, to }: ReorderableListReorderEvent) {
+    const open = sorted.filter((t) => !t.done);
+    if (from >= open.length || to >= open.length) return;
+    const ids = open.map((t) => t.id);
+    const [moved] = ids.splice(from, 1);
+    ids.splice(to, 0, moved);
+    haptic.select();
+    reorderTasks(ids);
+  }
+
   return (
     <View style={styles.domainSection}>
       <View style={styles.domainHeader}>
@@ -59,12 +107,14 @@ function DomainSection({ domain, tasks }: { domain: Domain; tasks: Task[] }) {
         </Text>
       </View>
       <View style={styles.domainCard}>
-        {sortTasks(tasks).map((task, idx) => (
-          <React.Fragment key={task.id}>
-            <TaskRow task={task} onToggle={toggleTask} onEdit={editTask} />
-            {idx < tasks.length - 1 && <TaskDivider />}
-          </React.Fragment>
-        ))}
+        <NestedReorderableList
+          data={sorted}
+          keyExtractor={(t: Task) => t.id}
+          renderItem={({ item }: ListRenderItemInfo<Task>) => <ReorderableTask task={item} />}
+          ItemSeparatorComponent={TaskDivider}
+          onReorder={onReorder}
+          scrollable={false}
+        />
       </View>
     </View>
   );
@@ -107,7 +157,7 @@ export default function DashboardScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <ScrollView
+      <ScrollViewContainer
         contentContainerStyle={[styles.scroll, { paddingBottom: contentPaddingBottom + 72 }]}
         showsVerticalScrollIndicator={false}
       >
@@ -192,7 +242,7 @@ export default function DashboardScreen() {
             accessibilityLabel={`${pluralize(stats.tasksThisWeek, "task")} completed this week`}
           />
         </View>
-      </ScrollView>
+      </ScrollViewContainer>
       <CaptureButton />
     </SafeAreaView>
   );
@@ -220,6 +270,7 @@ const makeStyles = (Colors: Palette) =>
     domainLabel: { flex: 1, fontFamily: FontFamily.bodySemiBold, fontSize: FontSize.sm, color: Colors.textSecondary, letterSpacing: 0.5 },
     domainCount: { fontFamily: FontFamily.bodyMedium, fontSize: FontSize.xs, color: Colors.textTertiary },
     domainCard: { backgroundColor: Colors.surface, borderRadius: Radius.xl, overflow: "hidden", ...Shadows.xs },
+    handle: { width: 32, minHeight: 44, justifyContent: "center", alignItems: "center", marginRight: -Spacing.sm },
 
     emptyCard: { alignItems: "center", gap: Spacing.xs, backgroundColor: Colors.surface, borderRadius: Radius.xl, padding: Spacing.xl, ...Shadows.xs },
     emptyTitle: { fontFamily: FontFamily.headingMedium, fontSize: FontSize.base, color: Colors.textPrimary },

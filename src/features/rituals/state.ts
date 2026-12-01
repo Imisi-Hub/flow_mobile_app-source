@@ -3,6 +3,7 @@
  * deterministic plan logic both rituals share. Pure helpers are unit-tested.
  */
 import { getKv, setKv } from "@/src/lib/sqlite";
+import { analytics } from "@/src/lib/analytics";
 import { addDays, dateKey } from "@/src/lib/dates";
 import type { Task } from "@/src/data/model";
 import { DEFAULT_ESTIMATE } from "@/src/features/today/capacity";
@@ -11,7 +12,10 @@ import { QUADRANT_META } from "@/src/constants/taxonomy";
 const key = (ritual: "briefing" | "shutdown", day: string) => `ritual.${ritual}.${day}`;
 
 export const ritualDone = (ritual: "briefing" | "shutdown", day = dateKey(new Date())) => getKv(key(ritual, day)) === "1";
-export const markRitual = (ritual: "briefing" | "shutdown", day = dateKey(new Date())) => setKv(key(ritual, day), "1");
+export function markRitual(ritual: "briefing" | "shutdown", day = dateKey(new Date())) {
+  if (getKv(key(ritual, day)) !== "1") analytics.track(`${ritual}_completed`);
+  setKv(key(ritual, day), "1");
+}
 
 /** Consecutive evenings with a completed shutdown, ending today or yesterday. */
 export function shutdownStreak(today = new Date()): number {

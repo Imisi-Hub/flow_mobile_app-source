@@ -4,6 +4,7 @@
  */
 import { getKv, setKv } from "@/src/lib/sqlite";
 import { hasAnyTasks } from "@/src/data/demoSeed";
+import { analytics } from "@/src/lib/analytics";
 
 const KEY = "onboarding.done";
 
@@ -16,6 +17,7 @@ export function needsOnboarding(): boolean {
   return true;
 }
 
-export function finishOnboarding() {
+export function finishOnboarding(step = 3) {
   setKv(KEY, "1");
+  analytics.track(step >= 3 ? "onboarding_completed" : "onboarding_skipped", { step });
 }

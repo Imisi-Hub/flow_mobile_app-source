@@ -79,7 +79,7 @@ export default function OnboardingScreen() {
   }
 
   function finish() {
-    finishOnboarding();
+    finishOnboarding(step + 1);
     haptic.success();
     router.replace("/(tabs)/dashboard");
   }

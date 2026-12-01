@@ -10,7 +10,7 @@ import type { Task } from "@/src/data/model";
 let n = 0;
 const task = (p: Partial<Task>): Task => ({
   id: `t${++n}`, title: "t", domain: "work", domainId: null, quadrant: "Q2", done: false, doneToday: false,
-  today: true, rolledOver: false, checklist: [], milestone: false, ...p,
+  today: true, rolledOver: false, checklist: [], milestone: false, sortOrder: 0, ...p,
 });
 
 describe("rituals", () => {
